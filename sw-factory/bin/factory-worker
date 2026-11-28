@@ -841,6 +841,36 @@ review() {
   esac
 }
 
+shadow_agent() {
+  local WT=$1 OUT=$2 MODEL=$3 PROMPT=$4 CONV=${5:-} CARGS=()
+  [[ -n "$CONV" ]] && CARGS=(--append-system-prompt "$CONV")
+  (cd $WT && claude -p "$PROMPT" $CARGS \
+    --model $MODEL --settings "$HEADLESS_SETTINGS" --strict-mcp-config --mcp-config "$(mcp_config '' lean-ctx codegraph)" \
+    --allowedTools "Read mcp__lean-ctx__ctx_read mcp__lean-ctx__ctx_search mcp__lean-ctx__ctx_glob mcp__lean-ctx__ctx_tree mcp__lean-ctx__ctx_compose mcp__codegraph__codegraph_explore Write(/$OUT) Bash(git diff:*) Bash(git log:*) Bash(git show:*) Bash(git blame:*) Bash(git merge-base:*) Bash(glab api:*) Bash(jq:*)" \
+    --disallowedTools "$NO_SHIP $NO_REPO_WRITE Edit Skill Agent Bash(glab mr note:*) Bash(glab api -X:*) Bash(glab api --method:*) Bash(git fetch:*) Bash(git push:*) Bash(git commit:*) Bash(git checkout:*) Bash(git reset:*) Bash(pnpm:*) Bash(nr:*) Bash(npx:*) Read(/$HOLDOUT/**) Read(/$TNOTES/**) Read(/$SUSPECT/**) Read(/$PROPOSED/**)" \
+    --output-format json </dev/null 2>/dev/null | jq -r '.total_cost_usd // 0')
+}
+
+shadow_review() {
+  [[ ${REVIEW_SHADOW:-1} == 1 ]] || return 0
+  local KEY=$1 LOG=$LOG_DIR/$1.log D=$LOG_DIR/shadow/$1 OUT=$LOG_DIR/$1.review.new.md T WT0 RS=(${(s:,:)2}) L C SK=${SELF:h:h}/skills/cf-review
+  local -F TOTAL=0
+  local -A MODEL=(bugs opus conventions sonnet spec sonnet reuse opus design opus)
+  T=$(mr_targets $KEY $2) || return 0
+  WT0=($REPOS/${RS[1]}/.worktrees/${KEY}-*(N/[1]))
+  [[ -n "$WT0" ]] || return 0
+  rm -rf $D $OUT; mkdir -p $D
+  local ARGS="$KEY repos=${(j:,:)${(f)T}} branch=${WT0:t}" CONV=$(conventions $KEY $2 2>/dev/null)
+  for L in ${(k)MODEL}; do
+    shadow_agent $WT0 $D/$L.md $MODEL[$L] "Read $SK/lenses/$L.md and follow it with arguments: $ARGS report=$D/$L.md" "${${(M)L:#(bugs|conventions)}:+$CONV}" >$D/$L.cost &
+  done
+  wait
+  local LS=($D/*.md(N))
+  shadow_agent $WT0 $OUT opus "Read $SK/verifier.md and follow it with arguments: $ARGS report=$OUT lenses=${(j:,:)LS} . Shadow run: skip step 7, post nothing anywhere." >$D/verifier.cost
+  for C in $D/*.cost(N); do (( TOTAL += ${$(<$C):-0} )); done
+  echo "  shadow review: ${$(head -1 $OUT 2>/dev/null):-no report} shadow_cost=\$$(LC_NUMERIC=C printf '%.2f' $TOTAL)" | tee -a $LOG
+}
+
 conflicts() {
   glab api "merge_requests?scope=created_by_me&state=opened&per_page=100" | jq -r '.[] | "\(.project_id) \(.iid)"' \
     | while read -r PID IID; do
@@ -1158,6 +1188,7 @@ stage_review() {
     4) relabel $KEY "" ai-review-retry; info $KEY "independent review: must-fix findings, auto-fix next: $MR" ;;
     *) relabel $KEY "" ai-review-findings; note $KEY "reviewer crashed or wrote no verdict, see \`$LOG_DIR/$KEY.log\`" ;;
   esac
+  [[ -z "$PRIOR" ]] && (( RC != 3 )) && shadow_review $KEY $2
   return 0
 }
 
@@ -1380,7 +1411,7 @@ zmodload zsh/datetime
 T0=$EPOCHREALTIME GLMODE=-
 
 stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; esac }
-stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; review) echo 45min ;; done) echo 5min ;; *) echo 30min ;; esac }
+stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
 
 RUNNING=(${(f)"$(systemctl --user list-units 'sw-factory-*' --state=active,activating,deactivating --plain --no-legend | awk '{print $1}')"})
 TAKEN=() SPAWNED=0

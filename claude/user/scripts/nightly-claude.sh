@@ -62,6 +62,19 @@ if [ "$DRY_RUN" = 0 ] && [ "$(date +%u)" = 1 ]; then
   fi
 fi
 
+if [ "$DRY_RUN" = 0 ] && [ -x "$HOME/bin/factory-shadow" ]; then
+  echo "--- factory shadow"
+  if SHADOW=$("$HOME/bin/factory-shadow"); then
+    printf '%s\n' "$SHADOW"
+    if [ "$(date +%u)" = 1 ] || printf '%s\n' "$SHADOW" | grep -q '^READY'; then
+      printf '%s\n' "$SHADOW" | "$SCRIPTS/slack-post.sh" "Shadow review"
+      echo "slack exit: $?"
+    fi
+  else
+    echo "factory-shadow failed"
+  fi
+fi
+
 find "$USAGE_DIR" -name 'report-*.md' -mtime +30 -delete 2>/dev/null
 find "$LOG_DIR" -name 'usage-*.txt' -mtime +30 -delete 2>/dev/null
 find "$LOG_DIR" -name 'nightly-*.log' -mtime +30 -delete 2>/dev/null

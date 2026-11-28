@@ -4,8 +4,8 @@ description: |
   Headless implementer of the sw-factory factory, run by factory-worker only
   (interactive work: /cf-ticket). Implements PLAN.md of a ticket labelled ai-fix
   unattended: tests, lint, typecheck, /check-layout for UI changes (BE build/tests
-  not runnable locally → via MR pipeline), independent review vs standards +
-  PLAN.md, draft MR without reviewers via /cf-mr --headless, one Czech Jira
+  not runnable locally → via MR pipeline), /code-review bug pass + acceptance
+  criteria walk, draft MR without reviewers via /cf-mr --headless, one Czech Jira
   comment. Ticket labelled ai-mr (MR exists): answers new human Jira comments and
   MR notes by pushing to the existing MR. `--verify-fix <report>`: fixes failed
   holdout scenarios on the existing MR; a scenario that contradicts the ticket is
@@ -50,7 +50,7 @@ A `Conversation compacted` notice mid-run → before the next step re-read this 
 
 ## Review
 
-6. `/code-review` on the diff (correctness bugs). Then `/mattpocock-skills:code-review` with fixed point `origin/<base>`, spec = `PLAN.md`, standards = the repo's root `CLAUDE.md` "Coding Rules" + every `<conventions>` block (2c) + the repo's `GLOSSARY.md` if it exists (tell it: glossary terms beat `PLAN.md` wording; a name matching the plan but using an `_Avoid_` word is a finding). Its Standards + Spec sub-agents see only the diff and those files, not your reasoning — don't pass them your own justification. Fix what both passes found, re-run step 5. Then go through `### Acceptance criteria` in `PLAN.md` yourself: per row not marked `OUT`, the file:line of the diff that delivers it. A row with none is unfinished work: implement it, or Bail out; never ship it as a deviation.
+6. `/code-review` on the diff (correctness bugs). Fix what it found, re-run step 5. Standards, spec, reuse and design are checked by the independent review after verify, not here. Then go through `### Acceptance criteria` in `PLAN.md` yourself: per row not marked `OUT`, the file:line of the diff that delivers it. A row with none is unfinished work: implement it, or Bail out; never ship it as a deviation.
 6a. Full gate, ONCE per run, after the step 6 fixes and before the first push (step 7, or the push of a variant): `nr test`, `nr lint`, `nr typecheck` (or project equivalents), one after another, never in parallel; all must pass (5d repos: the MR pipeline is the gate instead). A failing command → fix, re-run that command only. The laptop is shared with other stages: every extra full run stalls them.
 
 ## MR + comment

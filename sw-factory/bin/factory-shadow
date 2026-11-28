@@ -1,0 +1,29 @@
+#!/bin/zsh
+set -uo pipefail
+export LC_NUMERIC=C
+LOG_DIR=${LOG_DIR:-~/.local/state/sw-factory}
+NEED=${1:-10}
+READY=$LOG_DIR/shadow/ready
+mkdir -p $LOG_DIR/shadow
+N=0 OLD=0 NEW=0 KEYS=()
+typeset -F COST=0
+for F in $LOG_DIR/*.review.new.md(N); do
+  KEY=${${F:t}%%.*}
+  [[ -f $LOG_DIR/$KEY.mr ]] || continue
+  URL=$(<$LOG_DIR/$KEY.mr)
+  [[ $URL == */cf-farm-frontend/* ]] || continue
+  PROJ=${${URL#https://gitlab.com/}%%/-/*}
+  STATE=$(glab api "projects/$(jq -rn --arg p "$PROJ" '$p|@uri')/merge_requests/${URL##*/}" 2>/dev/null | jq -r '.state // "?"')
+  [[ $STATE == merged ]] || continue
+  (( N++ )); KEYS+=($KEY)
+  (( NEW += $(grep -cE '^[0-9]+\. ' $F) ))
+  O=$(grep -m1 -oE 'findings: must=[0-9]+ should=[0-9]+' $LOG_DIR/$KEY.log | grep -oE '[0-9]+' | paste -sd+ -)
+  (( OLD += ${O:-0} ))
+  C=$(grep -oE 'shadow_cost=\$[0-9.]+' $LOG_DIR/$KEY.log | tail -1)
+  [[ -n "$C" ]] && (( COST += ${C#shadow_cost=\$} ))
+done
+printf 'Shadow review: %d/%d FE MR merged (old %d findings, new %d, shadow $%.2f)\n' $N $NEED $OLD $NEW $COST
+if (( N >= NEED )) && [[ ! -f $READY ]]; then
+  print -l $KEYS >$READY
+  echo "READY: v Claude Code napiš „srovnej shadow review“ (postup: ~/.local/state/sw-factory/eval/review/SHADOW.md)"
+fi

@@ -113,4 +113,16 @@ check "aimr: review" "$(aimr "$REVIEW_JQ" | keys)" "A-2"
 check "aimr: verify" "$(aimr "$VERIFY_JQ" | keys)" "A-1"
 AIMR=""
 check "aimr: failed search" "$(aimr | keys)" ""
+source <(sed -n '/^shadow_review() {/,/^}/p' $W)
+SELF=/sf/bin/factory-worker REPOS=$T/repos SH=$T/shadow VP=$T/vprompt
+mkdir -p $REPOS/r1/.worktrees/DEV-9-x
+mr_targets() { echo "r1:1:7" }
+conventions() { echo CONV }
+shadow_agent() { echo "$3 ${${4#Read /sf/skills/cf-review/}%% and*} conv=${5:-none}" >>$SH; [[ $2 == *.new.md ]] && { echo "VERDICT: minor" >$2; print -r -- "$4" >$VP } || touch $2; echo 1.25 }
+shadow_review DEV-9 r1 >/dev/null
+check "shadow: lens models + conventions only for bugs/conventions" "$(sort $T/shadow | paste -sd'|' -)" "opus lenses/bugs.md conv=CONV|opus lenses/design.md conv=none|opus lenses/reuse.md conv=none|opus verifier.md conv=none|sonnet lenses/conventions.md conv=CONV|sonnet lenses/spec.md conv=none"
+check "shadow: verdict + summed cost logged" "$(tail -1 $LOG_DIR/DEV-9.log)" '  shadow review: VERDICT: minor shadow_cost=$7.50'
+check "shadow: verifier gets all five lens reports" "$(grep -o 'lenses=[^ ]*' $T/vprompt | tr ',' '\n' | grep -c '\.md$')" "5"
+REVIEW_SHADOW=0 shadow_review DEV-9 r1
+check "shadow: off → nothing" "$(wc -l <$T/shadow)" "6"
 exit $fails
