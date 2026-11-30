@@ -57,7 +57,7 @@ A `Conversation compacted` notice mid-run → before the next step re-read this 
 ## MR + comment
 
 7. `/cf-mr --headless` — draft MR, no reviewers, FE preview on Nightly. No holdout verify here — factory-worker runs it once the preview is up.
-8. Post ONE Jira comment (`jira add-comment`, Czech, my voice per `~/.claude/my-voice.md`, Jira wiki markup, first line EXACTLY `🤖 _AI triage (Claude, headless)_`): MR link, what changed, how to verify (preview/screen URL for FE), anything deviating from the plan. Ticket has `sentry-*` labels → those Sentry issues resolve automatically once the ticket is Done (list them by short id).
+8. Post ONE Jira comment (`jira add-comment`, Czech, my voice + layout "Posted by Claude" per `~/.claude/my-voice.md`, also for every other Jira comment in this skill, Jira wiki markup, first line EXACTLY `🤖 _AI triage (Claude, headless)_`): MR link, what changed, how to verify (preview/screen URL for FE), anything deviating from the plan. Ticket has `sentry-*` labels → those Sentry issues resolve automatically once the ticket is Done (list them by short id).
 9. Rewrite `~/.local/state/sw-factory/notes/<KEY>.md` (whole file, merged with what was there, max ~60 lines, English): `## Change map` (file → what + why, one line each), `## Decisions` (chosen or rejected, with the reason; an answer you gave in an MR thread goes here once), `## Deviations from PLAN.md`, `## Gotchas` (test quirks, flaky spots, the exact commands that worked), `## Rounds` (one line per run: date, variant, pushed or not). Keep `## Analysis`, `## Sources`, `## Acceptance criteria` (the analyzer's sections) and `## Holdout changes` (scenario changes Michal accepted) as they are. Facts only, no narrative.
 
 ## Dependency bump (ticket labelled `deps`)

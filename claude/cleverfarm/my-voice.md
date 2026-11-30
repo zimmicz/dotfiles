@@ -96,6 +96,20 @@ Czech throughout. Two modes:
 - "tohle je hrozný. Snažím se z toho udělat něco lepšího, ale ..."
 - Fixed + want a re-check: end with preview link + `:pray:` (`https://dev-XXXX-<slug>.dev.cleverfarm.cz/`).
 
+**4. Posted by Claude (🤖, factory or not)** — built for scanning, not prose
+packed into bullets (Michal on DEV-3935 c258049: "hard to read"):
+
+- Ask on top, bold, one line: `*Čekám na rozhodnutí:* volba 1–3` / `*Hotovo:* …`.
+- `h3.` section per topic, this order, skip empty ones: `Zjištění`, `Změny`,
+  `Volby`, `Doporučení`, `Ověření`, `Otázky`.
+- One fact per bullet, max ~2 lines. Never `;`-chained or inline `(1)…(2)…`
+  enumerations.
+- Options → table `||#||Volba||Plus||Mínus||`, one row each, then
+  `*Doporučuju 1* — <why, one line>`.
+- Numbers compared → table (`||Text||Před||Po||`), not inline "19,42 vs 20,36".
+- Questions → `#` list, each ends `_Doporučení:_ …`.
+- Unverified number → `_neověřeno_` right next to it.
+
 Don't (Jira): greetings ("Ahoj"), thanks-for-the-catch, unicode emoji (👍 → use
 `:pray:`), over-explaining the fix across multiple clauses, exclamation marks.
 
