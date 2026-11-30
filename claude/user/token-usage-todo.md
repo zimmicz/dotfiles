@@ -44,7 +44,7 @@ Goal: can they coexist, does a routing rule beat either alone.
 - [ ] claude.ai connectors (manual, claude.ai settings): disconnect Notion (0 calls/30d, 77 tools), Claude Data (0), Meetings (1), Excalidraw / Cloudflare / BigQuery / Google Docs / UXKIN / FutureAILeader (0, unauthenticated). Keep Sentry (377), Calendar (12), Drive, Slack
 - [x] Skills (2026-11-30): `disable-model-invocation: true` on the 7 factory skills (headless `/name` verified with a probe skill), ponytail plugin off. Slack plugin kept: cf-release + cf-planning post through it (30+ calls/30d)
 - [ ] Skill listing is over budget: many skills listed without description (tdd, diagnosing-bugs, review-checklist, mr-smoke, …). Candidates for `skillOverrides` "off": unused mattpocock (wizard, codebase-design, setup-pre-commit, scaffold-exercises, migrate-to-shoehorn, git-guardrails-claude-code, writing-for-agents), cf-dyn-env config/aws (team plugin), anthropic-skills:* (claude.ai account setting)
-- [ ] LEARNED.md: enforce cap 50 (82 now), quotes to archive file, workflow bullets into skills (~3-4k)
+- [x] LEARNED.md (2026-11-30): 82 → 42 bullets, 20k → 8.6k chars; quotes in LEARNED-archive.md (not loaded); workflow rules into `## Learned` of cf-mr / cf-ticket / cf-work; nightly-reflection.sh: rule-only bullets, evidence to the archive, WORKFLOW-ONLY class, compaction whenever over 50
 - [ ] CLAUDE.local.md: workflow gotchas into personal skills (~1.2k)
 - [x] ponytail plugin off (2026-11-30, by Michal)
 - [ ] Deny unused built-in tools, verify with `/context` that deny strips them (~1-2k)

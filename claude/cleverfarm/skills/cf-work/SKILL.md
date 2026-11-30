@@ -35,3 +35,9 @@ Run inside a worktree created by the launcher script or `/cf-worktree`.
 > No Jira comment here — `/cf-ticket` posts one consolidated Czech comment (requirements + assumptions + plan) after the plan is confirmed. Standalone use: post only if the user asks.
 
 > Unattended factory analysis (factory-worker): `/cf-work-headless`, nothing here applies to it.
+
+## Learned
+
+- Worktree `PLAN.md`/`TICKET.md` → read BEFORE planning. PLAN.md = Jira plan comment = plan actually used; user-suggested reuse must land visibly in it.
+- Grill first, don't skip: numbered Qs, ONE per message, each with recommended answer + tradeoff. New assignment → don't anchor Qs on existing skills/impl unless asked.
+- Sentry triage → before planning, check sibling worktrees/`TICKET.md` + recent merged MRs for the same error family; reuse decisions made there.

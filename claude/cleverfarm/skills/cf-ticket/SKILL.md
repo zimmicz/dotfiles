@@ -67,3 +67,9 @@ Stop and ask only when: the plan / root cause doesn't hold in the code, the chan
 - If user wants to skip a phase (e.g. already has worktree), jump to the right phase
 - Keep context concise between phases — summarize, don't repeat everything
 - Unattended factory runs (factory-worker): `/cf-ticket-headless`, nothing here applies to them
+
+## Learned
+
+- Stacked tickets: state branch base + sibling-branch overlap upfront; reset the child branch when the parent updates.
+- Chore/tech work → ticket first → branch → MR, never straight on develop. Prerequisite mid-ticket → new BLOCKING ticket. Tangential bug → separate ticket. Spin-offs: assignee = self, current sprint.
+- Follow-up ticket from existing ticket(s) → same type + epic as the source, not a new Story.

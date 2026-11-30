@@ -67,3 +67,10 @@ No user present. Steps 1–5 as above, then:
 - Step 8: skip — ticket stays In Progress while the MR is draft.
 - Step 10: cf-farm-frontend only — play `use Nightly backend` without asking, report preview URL.
 - Steps 11–12: skip.
+
+## Learned
+
+- Pipeline green → report, ASK before mark ready / approve / auto-merge, never self-approve. Batch/AFK → when green play the manual nightly-preview deploy so the user can eyeball.
+- MR description self-contained: perf change → before AND after numbers; bug fix → actual root cause with origin commits/history, not the symptom.
+- "notify X via Jira when deployed" → wait for the branch deploy/pipeline to finish, THEN post. Not on push.
+- User says "do not run it" / skips verify → stop that build, proceed, never rerun it. `/cf-mr` invoked mid-verify → check before relaunching.
