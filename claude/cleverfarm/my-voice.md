@@ -22,6 +22,13 @@ Italics: `_x_` in Jira wiki/Slack, same in GitLab markdown.
 Built from real samples of my writing (Slack + Jira comments + MR descriptions,
 mined 2026-06-29). Refresh by re-mining when voice drifts.
 
+English text (MR descriptions/notes, write-ups, KB) → Simplified Technical
+English (ASD-STE100). Not for terse pings, not for Czech.
+
+Czech text posted by Claude → STE principles: short sentences, active voice,
+verbs not nouns ("zkontroluj", not "proveď kontrolu"), one term = one meaning.
+Not for terse pings.
+
 ## Shared traits (all contexts)
 
 - **Czech primary.** Czech prose; English for technical terms left untranslated:
