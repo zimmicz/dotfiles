@@ -1,0 +1,41 @@
+# Token usage TODO
+
+Session-start context: ~59k tokens (`/context`, 2026-11-30, cf-farm-frontend).
+
+## Baseline 2026-11-30 (30 days, all `~/.claude/projects` transcripts)
+
+| Lookup tool | Calls |
+| --- | --- |
+| `Read` | 2819 |
+| `ctx_read` | 2401 |
+| `ctx_search` | 1634 |
+| `codegraph_explore` (MCP) | 180 |
+| `codegraph explore` (CLI) | 63 |
+
+- codegraph prompt hook: 935 injections, 3.96M chars (~1.07M tokens), 310 over 4k chars
+- sw-factory streams (87 tickets): 0 MCP codegraph calls, 2 CLI
+
+## Benchmark lean-ctx vs codegraph (parked, cost)
+
+Goal: can they coexist, does a routing rule beat either alone.
+
+- Runner: headless `claude -p`, `--strict-mcp-config`, own `--settings` per arm (lean-ctx hooks are global), block the CLI of the tool missing in an arm
+- Arms: A none · B lean-ctx · C codegraph MCP, no hook · D both + routing rule · E both + prompt hook (today)
+- Routing rule for D: structural questions (where/how/flow/impact) → `codegraph_explore`; known file read/edit, text search, shell → lean-ctx; no `ctx_compose` / `ctx_callgraph` in indexed repos
+- Tasks: 6 from past cf-farm-frontend tickets (2 flow, 2 impact, 2 find+fix vs known diff)
+- Metrics, median of 3: tokens, cost, tool calls, time, residual context, correctness vs reference answer
+- Cost: 72-90 runs, ~$40-90, serial, ~2-3 h
+- Home: `~/work/cleverfarm/agents/ctx-bench/`
+- Reference method: codegraph README benchmarks (CLI blocked in both arms, 26/28 control runs contaminated without it)
+
+## Other cuts (from the 2026-11-30 audit)
+
+- [ ] codegraph prompt hook: remove or replace by a one-line PreToolUse hint (Serena pattern)
+- [ ] MCP servers: drop atlassian (curl + ~/bin/jira), GitLab (glab), local sentry (claude.ai dup), playwright-test (agents only), figma on demand; unused claude.ai connectors (~4-6k)
+- [ ] Skills: `disable-model-invocation: true` on factory-only skills (test a headless run first); slack plugin, anthropic-skills, cowork (~2-4k)
+- [ ] LEARNED.md: enforce cap 50 (82 now), quotes to archive file, workflow bullets into skills (~3-4k)
+- [ ] CLAUDE.local.md: workflow gotchas into personal skills (~1.2k)
+- [ ] ponytail plugin off (~1-1.5k)
+- [ ] Deny unused built-in tools, verify with `/context` that deny strips them (~1-2k)
+- [ ] usage-report.sh: per-session codegraph / lean-ctx / Read call counts + hook-injected chars (hook output is `attachment.stdout` where `attachment.command == "codegraph prompt-hook"`)
+- [ ] Disk only: ~39 stale `~/.claude/plugins/cache/temp_git_*` dirs
