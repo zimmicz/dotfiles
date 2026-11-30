@@ -88,6 +88,8 @@ Usage limit (`You've hit your 5-hour limit · resets 5pm`): `stream` sees that r
 
 All locks are `flock -n -o`: `-o` keeps the lock fd out of claude / pnpm / MCP children, so a leftover background process can't hold a slot forever. Each stage unit gets `EnvironmentFile=~/.config/sw-factory.env` and the dispatcher's `PATH` (transient units inherit neither). `TRIAGE_DRY=1 factory-worker` prints what it would spawn, spawns nothing.
 
+Memory cap: impl / rfix units run with `MemoryHigh=7G`, mr with `6G` (`stage_mem`); above it the kernel reclaims page cache and throttles the stage instead of pushing my browser into swap. One impl / mr slot each, no second slot (free RAM fell to 5.3 GB with one impl running).
+
 CPU priority: every stage unit runs with `CPUWeight=20` (`STAGE_CPU_WEIGHT`, 100 = off) + `Nice=10`, the dispatcher the same via `sw-factory.service`. Setting it enables the cpu controller in `app.slice`, where my terminal + browser scopes sit at weight 100: when the CPU is full I get ~5/6 of it, factory stages split the rest evenly; idle → the factory takes all cores. Was: one FE `git commit` (lefthook tsc ×2 + vitest + eslint in parallel) asked ~20 cores of 12, CPU PSI `some` avg300 31 % during an impl run. Full test / lint / typecheck run once per implement run (`cf-ticket-headless` step 6a), scoped checks while iterating.
 
 **Don't**: merge anything not `ai-verified` without reading why; edit holdout files after `ai-fix` (they're the contract; a wrong scenario goes implementer flags → analyzer proposes → I accept with `A`); feed the factory tickets without a `repo-*` label.
@@ -335,6 +337,8 @@ Ownership: `env-owned/<env>` (content = ticket key) is written only for an env t
 By hand: `factory-worker DEV-X --env` re-runs the latest `env:` comment. Not covered: the implementer's `/check-layout` does not use the env.
 
 ## Rollback
+
+MemoryHigh on stage units (impl / rfix 7G, mr 6G, others unlimited; from `factory-compare 2026-11-23T22:00:00+01:00`: impl `memory.peak` p90 6.9 GB, mr p90 5.2 GB, lowest MemAvailable at stage start 5.3 GB, 393 of 445 stages ended in swap; second impl / mr slot stays off): `git -C ~/dotfiles checkout sw-factory-pre-memhigh-2026-11-30 -- sw-factory/bin/factory-worker sw-factory/test/worker-rules.zsh`. Measure: `factory-compare 2026-11-30T<commit time>`, rows `<stage> cgroup memory.peak`, `lowest MemAvailable`, `stages ending with swap in use`, `impl CPU s per run` (throttling above MemoryHigh shows as longer runs)
 
 Unreview (verify-fix + agent-resolved conflict drop `ai-reviewed` / `ai-quizzed`): `git -C ~/dotfiles checkout sw-factory-pre-unreview-2026-11-27 -- sw-factory/bin/factory-worker sw-factory/test/worker-rules.zsh`
 

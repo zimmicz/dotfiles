@@ -1412,6 +1412,7 @@ T0=$EPOCHREALTIME GLMODE=-
 
 stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; esac }
 stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
+stage_mem() { case $1 in impl|rfix) echo 7G ;; mr) echo 6G ;; *) echo infinity ;; esac }
 
 RUNNING=(${(f)"$(systemctl --user list-units 'sw-factory-*' --state=active,activating,deactivating --plain --no-legend | awk '{print $1}')"})
 TAKEN=() SPAWNED=0
@@ -1451,7 +1452,7 @@ spawn_stage() {
     echo "would spawn $UNIT (slots ${SLOT:t} ${CAP:t})"
   else
     systemd-run --user --collect --quiet --unit=$UNIT "--setenv=PATH=$PATH" ${GRILL:+--setenv=GRILL=$GRILL} \
-      -p EnvironmentFile=$HOME/.config/jira.env -p EnvironmentFile=$HOME/.config/sw-factory.env -p RuntimeMaxSec=$(stage_timeout $S) \
+      -p EnvironmentFile=$HOME/.config/jira.env -p EnvironmentFile=$HOME/.config/sw-factory.env -p RuntimeMaxSec=$(stage_timeout $S) -p MemoryHigh=$(stage_mem $S) \
       -p CPUWeight=${STAGE_CPU_WEIGHT:-20} -p Nice=10 -p SuccessExitStatus="2 75" $CMD || return 1
     echo "spawned $UNIT (slots ${SLOT:t} ${CAP:t})"
   fi
