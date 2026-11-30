@@ -42,10 +42,11 @@ Goal: can they coexist, does a routing rule beat either alone.
 - [ ] codegraph prompt hook: remove or replace by a one-line PreToolUse hint (Serena pattern)
 - [x] MCP servers (2026-11-30): cf-farm-frontend `.claude/settings.local.json` `enabledMcpjsonServers` = `["playwright"]` (main + worktrees having the key). Dropped atlassian, GitLab, local sentry, playwright-test, figma. 30d calls: playwright 7951, figma 7, playwright-test 4, atlassian 4, sentry 0, GitLab 0. Re-enable figma for design work via `/mcp`
 - [ ] claude.ai connectors (manual, claude.ai settings): disconnect Notion (0 calls/30d, 77 tools), Claude Data (0), Meetings (1), Excalidraw / Cloudflare / BigQuery / Google Docs / UXKIN / FutureAILeader (0, unauthenticated). Keep Sentry (377), Calendar (12), Drive, Slack
-- [ ] Skills: `disable-model-invocation: true` on factory-only skills (test a headless run first); slack plugin, anthropic-skills, cowork (~2-4k)
+- [x] Skills (2026-11-30): `disable-model-invocation: true` on the 7 factory skills (headless `/name` verified with a probe skill), ponytail plugin off. Slack plugin kept: cf-release + cf-planning post through it (30+ calls/30d)
+- [ ] Skill listing is over budget: many skills listed without description (tdd, diagnosing-bugs, review-checklist, mr-smoke, …). Candidates for `skillOverrides` "off": unused mattpocock (wizard, codebase-design, setup-pre-commit, scaffold-exercises, migrate-to-shoehorn, git-guardrails-claude-code, writing-for-agents), cf-dyn-env config/aws (team plugin), anthropic-skills:* (claude.ai account setting)
 - [ ] LEARNED.md: enforce cap 50 (82 now), quotes to archive file, workflow bullets into skills (~3-4k)
 - [ ] CLAUDE.local.md: workflow gotchas into personal skills (~1.2k)
-- [ ] ponytail plugin off (~1-1.5k)
+- [x] ponytail plugin off (2026-11-30, by Michal)
 - [ ] Deny unused built-in tools, verify with `/context` that deny strips them (~1-2k)
 - [x] usage-report.sh (2026-11-30): startup tokens (input of the first main-thread request; `/context` undercounts, 59.4k shown vs 94.8k sent in the audit session), codegraph / lean-ctx lookup / Read calls (incl. subagents), codegraph hook injections + chars. New columns appended: sessions.tsv 21-25 (startup, cg, lctx, read, hook chars), daily.tsv 15-20 (startup median, cg, lctx, read, hook chars, hook count). Summary line in md + slack. Backfill: `usage-report.sh --month`
 - [ ] Dashboard (usage-dashboard.html): startup median trend + lookup mix chart from the new columns
