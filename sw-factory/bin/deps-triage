@@ -10,7 +10,7 @@ TPL=${0:A:h:h}/holdout-templates
 ME=712020:d8b09ea3-beb7-4afc-af06-6d7119474a4f
 BOARD=198
 EPIC=${DEPS_EPIC:-DEV-3865}
-AI_LINE='🤖 _AI triage (Claude, headless). Píšu za Michala. Jestli se vám to nelíbí, dejte mi prosím vědět._'
+AI_LINE='🤖 _AI triage (Claude, headless)_'
 typeset -A SKIP=(cf-farm-frontend '^$' can-frontend '(^|[ /])firebase( |$)')
 mkdir -p $HOLDOUT
 

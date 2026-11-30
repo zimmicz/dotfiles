@@ -756,7 +756,7 @@ func (s *server) acceptHoldout(key string) error {
 	for _, p := range paths {
 		errs = append(errs, jiraAttach(key, p, strings.Replace(filepath.Base(p), key, "holdout", 1)))
 	}
-	body := "🤖 _AI triage (Claude, headless). Píšu za Michala. Jestli se vám to nelíbí, dejte mi prosím vědět._\n\n" +
+	body := "🤖 _AI triage (Claude, headless)_\n\n" +
 		"Upravil jsem holdout scénáře, návrh analyzéru jsem schválil. Ověření poběží znovu proti nové verzi (příloha holdout.md).\n\n{noformat}\n" + why + "\n{noformat}\n\n{code:diff}\n" + diff + "{code}"
 	errs = append(errs, jiraReq("POST", "/rest/api/2/issue/"+key+"/comment", map[string]string{"body": body}, nil))
 	ops := []map[string]string{{"remove": "ai-verified"}, {"remove": "ai-verify-failed"}, {"remove": "ai-verify-retry"}, {"remove": "ai-quizzed"}}

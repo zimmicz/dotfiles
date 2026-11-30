@@ -170,7 +170,7 @@ fallback_comment() {
   answered_since $1 $2 && return 1
   local R=$(jq -r 'select(.type == "result") | .result // empty' $LOG_DIR/$1.stream.jsonl 2>/dev/null)
   [[ -n "$R" ]] || return 1
-  jira add-comment $1 "🤖 _${AI_MARK}. Píšu za Michala. Jestli se vám to nelíbí, dejte mi prosím vědět._
+  jira add-comment $1 "🤖 _${AI_MARK}_
 Běh skončil bez komentáře v Jiře, tady je jeho závěr:
 {noformat}
 $R
@@ -390,7 +390,7 @@ env_fe_fresh() {
 }
 
 env_say() {
-  jira add-comment $1 "🤖 _${AI_MARK}. Píšu za Michala. Jestli se vám to nelíbí, dejte mi prosím vědět._
+  jira add-comment $1 "🤖 _${AI_MARK}_
 $2" >/dev/null </dev/null
 }
 
