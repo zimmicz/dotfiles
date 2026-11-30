@@ -28,6 +28,15 @@ Goal: can they coexist, does a routing rule beat either alone.
 - Home: `~/work/cleverfarm/agents/ctx-bench/`
 - Reference method: codegraph README benchmarks (CLI blocked in both arms, 26/28 control runs contaminated without it)
 
+## lean-ctx accounting (inspected 2026-11-30)
+
+- Report read `~/.local/state/lean-ctx/events.jsonl`, frozen since 2026-11-21 (3.12 upgrade) → fixed: `~/.local/share/lean-ctx/metering.jsonl`
+- Nov: 44.8M original tool tokens, lean-ctx claims 29.1M saved; capped at native Read's 25k per call: 14.6M
+- Inflation: 161 ctx_read calls (>20k saved each) = 18.1M of the 28.3M ctx_read claim; top files are book .txt dumps and `app/generated/api/agroevidence.ts` (~145k tokens/read), which a native Read would never send whole
+- ctx_shell 8% compression (5.9M → 5.5M), cli_shell 5%, 10,364 native shell passthroughs unmetered; value is in reads, not shell
+- Native Read 5870 vs ctx_read 5859 calls; only ~5% of Read files were also ctx_read in the same session (double reads rare)
+- Own overhead: lean-ctx reports +2.75k tokens/turn injected; × 65k Nov requests ≈ 179M cache-read tokens. Rough benefit: 14.6M × ~15 remaining turns ≈ 220M. Near break-even, unproven without the benchmark
+
 ## Other cuts (from the 2026-11-30 audit)
 
 - [ ] codegraph prompt hook: remove or replace by a one-line PreToolUse hint (Serena pattern)

@@ -10,7 +10,8 @@ CLAUDE_DIR="$HOME/.claude"
 PROJECTS_DIR="$CLAUDE_DIR/projects"
 USAGE_DIR="$CLAUDE_DIR/usage"
 PRICES="${USAGE_PRICES:-$SCRIPT_DIR/model-prices.tsv}"
-LCTX_EVENTS="${LCTX_EVENTS:-$HOME/.local/state/lean-ctx/events.jsonl}"
+LCTX_METERING="${LCTX_METERING:-$HOME/.local/share/lean-ctx/metering.jsonl}"
+LCTX_READ_CAP=25000
 SESS_LEDGER="$USAGE_DIR/sessions.tsv"
 DAY_LEDGER="$USAGE_DIR/daily.tsv"
 
@@ -142,15 +143,16 @@ grep '^K' "$TMP/raw.tsv" 2>/dev/null > "$TMP/k.tsv"
 grep '^H' "$TMP/raw.tsv" 2>/dev/null > "$TMP/h.tsv"
 
 : > "$TMP/lctx.tsv"
-if [ -f "$LCTX_EVENTS" ]; then
-  jq -rR --arg s "$SINCE" --arg u "$UNTIL" '
+if [ -f "$LCTX_METERING" ]; then
+  jq -rR --arg s "$SINCE" --arg u "$UNTIL" --argjson cap "$LCTX_READ_CAP" '
     (try fromjson catch empty) as $d
-    | select($d.kind.type == "ToolCall")
-    | ($d.timestamp[0:10]) as $day
+    | select($d.timestamp != null and ($d.input_tokens // 0) > 0)
+    | ($d.timestamp[0:19] + "Z" | fromdateiso8601 | strflocaltime("%Y-%m-%d")) as $day
     | select($day >= $s and $day <= $u)
-    | [$day, ($d.kind.tokens_original // 0), ($d.kind.tokens_saved // 0)] | @tsv
-  ' "$LCTX_EVENTS" 2>/dev/null \
-    | awk -F'\t' -v OFS='\t' '{o[$1]+=$2; s[$1]+=$3} END{for (d in o) print d, o[d], s[d]}' \
+    | ([([$d.input_tokens, $cap] | min) - ($d.output_tokens // 0), 0] | max) as $capped
+    | [$day, $d.input_tokens, $capped, ($d.savings_tokens // 0)] | @tsv
+  ' "$LCTX_METERING" 2>/dev/null \
+    | awk -F'\t' -v OFS='\t' '{o[$1]+=$2; s[$1]+=$3; r[$1]+=$4} END{for (d in o) print d, o[d], s[d], r[d]}' \
     | sort > "$TMP/lctx.tsv"
 fi
 
@@ -241,7 +243,7 @@ FILENAME == PRICES {
   pfx[++np] = $1; pin[$1] = $2; pout[$1] = $3
   next
 }
-FILENAME == LCTX { lo[$1] = $2; ls[$1] = $3; next }
+FILENAME == LCTX { lo[$1] = $2; ls[$1] = $3; lr[$1] = $4; next }
 FILENAME == LFILE {
   sid = $2; txt = $7
   bad = (substr(txt, 1, 1) == "<" || txt == "")
@@ -298,7 +300,7 @@ END {
           (lo[day] + 0), (ls[day] + 0), sprintf("%.6f", (ls[day] + 0) * rate),
           (dunknown[day] ? "unknown-model-priced-as-opus" : "-"),
           median(sv[day]), dk[day SUBSEP "cg"] + 0, dk[day SUBSEP "lctx"] + 0, dk[day SUBSEP "read"] + 0,
-          dh[day] + 0, dhn[day] + 0 > DAYOUT
+          dh[day] + 0, dhn[day] + 0, lr[day] + 0 > DAYOUT
   }
 }
 AWK
@@ -362,7 +364,7 @@ FILENAME == DAYS {
   nd++
   sessions += $2; req += $3; in_t += $4; c5 += $5; c1 += $6; cr += $7; out += $8
   cost += $9; lo += $11; ls += $12; lsusd += $13
-  cg += $16; lx += $17; rd += $18; hk += $19; hkn += $20
+  cg += $16; lx += $17; rd += $18; hk += $19; hkn += $20; lr += $21
   if ($10 != "") mixday[$1] = $10
   if ($14 != "-") warn = $14
   next
@@ -389,8 +391,8 @@ END {
     printf "- rolling: 7d %s · 30d %s\n", usd(r[1]), usd(r[2])
     printf "- %s\n", ctxline
     if (lo > 0)
-      printf "- lean-ctx: %s of %s tool tokens compressed away (~%s saved, lower bound; 7d %s · 30d %s)\n",
-        ht(ls), ht(lo), usd(lsusd), usd(r[3]), usd(r[4])
+      printf "- lean-ctx: %s of %s tool tokens compressed away, each read capped at native Read's 25k (~%s; lean-ctx claims %s; 7d %s · 30d %s)\n",
+        ht(ls), ht(lo), usd(lsusd), ht(lr), usd(r[3]), usd(r[4])
     if (warn != "" && warn != "-") printf "- note: %s\n", warn
     print ""
     print "| cost | day | project | branch | models | requests | in | out | session |"
@@ -428,8 +430,8 @@ END {
     }
     print ""
     if (lo > 0)
-      printf "lean-ctx: %s of %s tool tokens compressed away (~%s saved, lower bound)\n",
-        ht(ls), ht(lo), usd(lsusd)
+      printf "lean-ctx: %s of %s tool tokens compressed away, reads capped at 25k (~%s; claims %s)\n",
+        ht(ls), ht(lo), usd(lsusd), ht(lr)
     print ctxline
     if (warn != "" && warn != "-") printf "note: %s\n", warn
     print "notional = list API prices, not plan billing"
