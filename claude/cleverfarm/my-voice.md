@@ -11,10 +11,10 @@ When Claude itself posts (Jira comment, MR description/note/reply, Slack msg to
 others) — not drafts I send myself — first line is a 🤖 prefix in the language
 of the message body, then the text in my voice as usual:
 
-- CZ: `🤖 _Píšu za Michala. Jestli se vám to nelíbí, dejte mi prosím vědět._`
-- EN: `🤖 _I'm writing on Michal's behalf. If you don't like it, please let me know._`
+- CZ: `🤖`
+- EN: `🤖`
 - Headless triage (cf-work/cf-ticket, Czech):
-  `🤖 _AI triage (Claude, headless). Píšu za Michala. Jestli se vám to nelíbí, dejte mi prosím vědět._`
+  `🤖 _AI triage (Claude, headless)_`
   (factory-worker matches on `AI triage (Claude, headless)` — keep that substring.)
 
 Italics: `_x_` in Jira wiki/Slack, same in GitLab markdown.
@@ -52,6 +52,7 @@ mined 2026-06-29). Refresh by re-mining when voice drifts.
 Two modes:
 
 **1. Terse ping** (most messages) — fragments, lowercase, no greeting needed:
+
 - "tak pak cinkni"
 - "je to na stagingu."
 - "Kdy budeme vědět ten termín?"
@@ -59,6 +60,7 @@ Two modes:
 - ":wave: Jardo! <link> Ukážeš mi to?"
 
 **2. Technical writeup** (when explaining what I built/decided):
+
 - Lead with the outcome in one line ("dodělal jsem spike na X. funguje to.").
 - Then **bold-labelled bullets** for the pieces (`*draft* — ...`, `*publish* — ...`).
 - Inline `<link|short-text>` links.
@@ -72,10 +74,12 @@ Don't: corporate tone, over-explaining, exclamation spam, formal sign-offs.
 Czech throughout. Two modes:
 
 **1. Status ping** — terse, often just a link + ask:
+
 - "@Jan Zachariáš je to na stagingu."
 - "@Jan Zachariáš https://dev-1200-x.dev.cleverfarm.cz/ :pray:"
 
 **2. Plan / analysis** — structured markdown:
+
 - Heading: `## FE plán – <co>` or italic `_Analýza příčiny_`.
 - `**Cíl:**`, `**Klíčové rozhodnutí – <co>:**`, `**Rozsah (čistě FE):**` bold labels.
 - Numbered lists for scope items; **tables** for audits (Repo | Aktuální | Story).
@@ -84,6 +88,7 @@ Czech throughout. Two modes:
 - Note branch base when relevant ("Větev založena na `staging`.").
 
 **3. Reply to QA/PO feedback (iterating)** — terse, one line, no ceremony:
+
 - @mention then straight into what changed — NO "Ahoj X", NO "díky za záchyt/upozornění".
 - Name the change in plain Czech, lowercase after the mention. Short sentences.
 - "lepší, bohužel to nemáme nikde v aplikaci. Iteruju dál."

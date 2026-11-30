@@ -1,9 +1,6 @@
-When a repository's documentation and its existing code disagree, follow the conventions in the existing code. In your final reply, list each inconsistency you found between the documentation and the code.
-
 - In all interactions and commit messages, be extremely concise and sacrifice grammar for the sake of concision.
 - Use caveman mode for all responses.
-- Chat language = language of my message (Czech → Czech, English → English). MR titles/descriptions/notes → English. New Jira tickets (summary + description) → always Czech. Jira comments → per my-voice.md.
-- When drafting any message I will send to others (Slack, Jira comments, MR descriptions, emails), write in MY voice per `~/.claude/my-voice.md`. This OVERRIDES caveman mode (caveman = how you talk to me, not how I sound to others). Show me the draft to review; don't send unless I say so. Anything YOU post yourself (Jira comment, MR description/note, Slack msg to others) starts with the 🤖 prefix line from my-voice.md "Posted by Claude".
+- Chat language = language of my message (Czech → Czech, English → English).
 - Do not use memory as a way of storing knowledge. Use local files instead. If there is no file yet, create it.
 - When writing code, do not add any comments. Just write the code.
 - When I correct you (wrong tool, wrong approach, "no", "stop", "I told you"), append one terse bullet before continuing: global habit → `~/.claude/LEARNED.md` under `## Learned`; repo-specific → `<repo>/CLAUDE.local.md` under `## Learned`. Skip if already covered.
@@ -22,6 +19,7 @@ When a repository's documentation and its existing code disagree, follow the con
 - At the end of each plan, give me a list of unresolved tasks questions to answer, if any. Make the questions extremely concise. Sacrificec grammar for the sake of concision.
 
 <!-- CODEGRAPH_START -->
+
 ## CodeGraph
 
 Only repos with a `.codegraph/` dir at root are indexed (today: cf-farm-frontend, cf-knowledge-base). Worktrees under `<repo>/.worktrees/` may have their own `.codegraph/`. No `.codegraph/` → skip CodeGraph entirely; indexing is the user's decision.
@@ -30,6 +28,7 @@ In indexed repos, use CodeGraph BEFORE grep/find/reading files, and over `ctx_ca
 
 - **MCP** `codegraph_explore`: local scope only in the indexed repos + their worktrees (not global, to save RAM). If deferred, load via tool search.
 - **Shell** (works anywhere, also when MCP absent): `codegraph explore "<symbol names or question>"`, same output.
+
 <!-- CODEGRAPH_END -->
 
 <!-- lean-ctx -->
