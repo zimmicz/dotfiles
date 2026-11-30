@@ -490,8 +490,24 @@ func numberLists(s string) string {
 	return strings.Join(lines, "\n")
 }
 
+func wikiTables(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if !strings.HasPrefix(t, "||") || !strings.HasSuffix(t, "||") || len(t) < 4 {
+			continue
+		}
+		cells := strings.Split(t[2:len(t)-2], "||")
+		for j := range cells {
+			cells[j] = strings.TrimSpace(cells[j])
+		}
+		lines[i] = "\n| " + strings.Join(cells, " | ") + " |\n|" + strings.Repeat("---|", len(cells))
+	}
+	return strings.Join(lines, "\n")
+}
+
 func wikiToMD(s string) string {
-	s = numberLists(s)
+	s = wikiTables(numberLists(s))
 	for _, r := range wikiRules {
 		s = r.re.ReplaceAllString(s, r.rep)
 	}

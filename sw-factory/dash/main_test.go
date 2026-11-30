@@ -185,6 +185,14 @@ func TestWikiToMD(t *testing.T) {
 	if got := wikiToMD(in); got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
+	tin := "Odhad:\n||Varianta||Soubory||\n|Dnes|4|\n|woff2|3|"
+	twant := "Odhad:\n\n| Varianta | Soubory |\n|---|---|\n|Dnes|4|\n|woff2|3|"
+	if got := wikiToMD(tin); got != twant {
+		t.Errorf("got %q\nwant %q", got, twant)
+	}
+	if html := mdHTML(twant); !strings.Contains(html, "<table>") || !strings.Contains(html, "<th>Varianta</th>") || !strings.Contains(html, "<td>woff2</td>") {
+		t.Errorf("table not rendered: %s", html)
+	}
 }
 
 func TestMRStatus(t *testing.T) {
