@@ -8,6 +8,7 @@ description: |
   hand first. Pass adds Jira label ai-quizzed, which turns the cf-factory merge gate green. Re-quiz
   after new commits covers only the delta. Launched from factory-dash key Q; by hand with
   "cf-quiz DEV-XXXX".
+disable-model-invocation: true
 ---
 
 # Comprehension quiz

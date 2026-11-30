@@ -10,6 +10,7 @@ description: |
   it only re-checks the commits pushed since the last review (review fix, MR follow-up,
   verify fix). Invoked headless by factory-worker (stages review, rfix); use by hand
   with "cf-review DEV-XXXX".
+disable-model-invocation: true
 ---
 
 # Independent review of an MR

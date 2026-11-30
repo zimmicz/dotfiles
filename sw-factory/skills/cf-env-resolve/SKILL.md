@@ -7,6 +7,7 @@ description: |
   argument line, or one question. Read-only: never starts a pipeline, the
   worker validates the line and runs it. Invoked headless by factory-worker
   (stage env); by hand with "cf-env-resolve DEV-XXXX request=<file> out=<file>".
+disable-model-invocation: true
 ---
 
 # Resolve an env request into one command

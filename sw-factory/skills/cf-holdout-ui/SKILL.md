@@ -8,6 +8,7 @@ description: |
   Amplify preview; any BE repo, also cross-repo: a throwaway cf-dyn-env env
   with every BE MR image + the FE branch) and writes a pass/fail report (+ optional narrated Czech video). Never changes
   code. Invoked headless by factory-worker; use by hand with "cf-holdout-ui DEV-XXXX".
+disable-model-invocation: true
 ---
 
 # Verify MR against holdout scenarios

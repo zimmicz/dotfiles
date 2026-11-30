@@ -7,6 +7,7 @@ description: |
   with the same seeded data, one on the baseline (nightly) images and one on the MR
   images, and diffs status + body. Any difference = fail. Never changes code.
   Invoked headless by factory-worker; use by hand with "cf-holdout-api DEV-XXXX".
+disable-model-invocation: true
 ---
 
 # Verify MR against baseline, API level

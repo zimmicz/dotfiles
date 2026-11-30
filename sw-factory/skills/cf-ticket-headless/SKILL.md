@@ -13,6 +13,7 @@ description: |
   finding of the independent reviewer (cf-review) once. Plan says already fixed
   elsewhere: links Duplicate, moves ticket to Done, no MR. Ticket labelled deps:
   starts from the dependabot branch, rebases onto develop, regenerates the lockfile.
+disable-model-invocation: true
 ---
 
 # Implement a ticket, unattended

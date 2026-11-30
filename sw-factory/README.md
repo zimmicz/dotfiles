@@ -228,6 +228,8 @@ Shared with interactive work, stay outside: skills `cf-mr`, `check-layout`, `cf-
 | `~/.config/claude/slack-webhook` | incoming webhook URL for `#zimmi-claude` (0600, not in git) |
 | `~/dotfiles/gitignore` | ignores `PLAN.md`, `TICKET.md`, `install.log`, `.codegraph/` so MRs don't pick them up |
 
+Factory skills (`cf-work-headless`, `cf-ticket-headless`, `cf-holdout-ui`, `cf-holdout-api`, `cf-review`, `cf-quiz`, `cf-env-resolve`) carry `disable-model-invocation: true`: out of the skill listing every session loads (~1.2k tokens), started only as a typed `/name` (`claude -p "/cf-…"`, dash `/cf-quiz`). Never via the Skill tool.
+
 ## Setup
 
 ```

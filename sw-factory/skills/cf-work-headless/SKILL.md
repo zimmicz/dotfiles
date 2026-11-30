@@ -13,6 +13,7 @@ description: |
   until they are answered. With `--holdout-amend`: judges scenarios the
   implementer flagged as wrong against ticket + PLAN.md only (no code, no diff)
   and writes a proposed scenarios file for Michal to accept.
+disable-model-invocation: true
 ---
 
 # Analyze a ticket, unattended
