@@ -540,8 +540,8 @@ verify_targets() {
     PID=$(jq -r .project_id <<<$MR) IID=$(jq -r .iid <<<$MR)
     PIPE=$(glab api "projects/$PID/merge_requests/$IID/pipelines" </dev/null | jq -c '.[0] // empty')
     PS=$(jq -r .status <<<$PIPE)
-    [[ "$PS" == running ]] && glab api "projects/$PID/pipelines/$(jq -r .id <<<$PIPE)/jobs?per_page=100" </dev/null \
-      | jq -e 'all(.[]; .status == "success" or .status == "manual" or .status == "skipped" or (.status == "failed" and .allow_failure))' >/dev/null && PS=success
+    [[ "$PS" == (running|failed) ]] && glab api "projects/$PID/pipelines/$(jq -r .id <<<$PIPE)/jobs?per_page=100" </dev/null \
+      | jq -e "$JOBS_GREEN_JQ" >/dev/null && PS=success
     [[ "$PS" == success ]] || { why "pipeline ${PS:-missing} in $R, $(jq -r .web_url <<<$MR)"; return 2 }
     SHA=$(jq -r .sha <<<$PIPE)
     if [[ $2 == cf-farm-frontend && -z "$EN" ]] && ! grep -q '^NONE:' $HOLDOUT/$KEY.md 2>/dev/null && ! glab api --paginate "projects/$PID/merge_requests/$IID/notes?per_page=100" </dev/null \
@@ -987,6 +987,7 @@ REPOS_JQ='.issues[] | "\(.key) \(.fields.labels | map(select(startswith("repo-")
 RFIX_JQ='any(. == "ai-review-retry")'
 REVIEW_JQ='any(. == "ai-verified") and (any(IN("ai-reviewed", "ai-review-retry", "ai-review-findings")) | not)'
 VERIFY_JQ='any(IN("ai-verified", "ai-verify-failed", "ai-review-retry")) | not'
+JOBS_GREEN_JQ='all(.[]; .status == "success" or .status == "manual" or .status == "skipped" or (.status == "failed" and .allow_failure))'
 aimr() { jq -c "{issues: [.issues[]? | select(.fields.labels | ${1:-true})][:20]}" <<<$AIMR }
 
 stage_new() {
@@ -1081,7 +1082,7 @@ unreview() {
 
 unverify() {
   limit_bail $1
-  jira PUT "/rest/api/2/issue/$1" '{"update":{"labels":[{"remove":"ai-verified"},{"remove":"ai-verify-failed"},{"remove":"ai-verify-retry"}]}}' >/dev/null
+  jira PUT "/rest/api/2/issue/$1" '{"update":{"labels":[{"remove":"ai-verified"},{"remove":"ai-verify-failed"},{"remove":"ai-verify-retry"},{"remove":"ai-review-findings"}]}}' >/dev/null
   unreview $1
   rm -f $UNVERIFIED/$1.md
 }

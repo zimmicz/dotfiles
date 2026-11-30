@@ -5,7 +5,7 @@ source <(sed -n '/^DATA_RE=/,/^}/p' $W)
 source <(grep '^POSTED_RE=' $W)
 source <(grep '^stage_mem()' $W)
 source ${0:A:h:h}/lib/common.zsh
-source <(grep -E '^(BLOCKERS_JQ|BE_MRS_JQ|ENV_PICK_JQ)=' $W)
+source <(grep -E '^(BLOCKERS_JQ|BE_MRS_JQ|ENV_PICK_JQ|JOBS_GREEN_JQ)=' $W)
 T=$(mktemp -d)
 trap 'rm -rf $T' EXIT
 fails=0
@@ -98,8 +98,10 @@ unreview DEV-1
 check "unreview: only review + quiz labels" "$(jq -r '.update.labels[].remove' $T/jira | sort | paste -sd, -)" "ai-quizzed,ai-reviewed"
 rm $T/jira
 unverify DEV-1
-check "unverify: all five labels" "$(jq -r '.update.labels[].remove' $T/jira | sort | paste -sd, -)" "ai-quizzed,ai-reviewed,ai-verified,ai-verify-failed,ai-verify-retry"
+check "unverify: all six labels" "$(jq -r '.update.labels[].remove' $T/jira | sort | paste -sd, -)" "ai-quizzed,ai-reviewed,ai-review-findings,ai-verified,ai-verify-failed,ai-verify-retry"
 check "unverify: file removed" "$(test -e $UNVERIFIED/DEV-1.md; echo $?)" "1"
+check "jobs green: own cf-factory failed, real jobs ok" "$(jq -e "$JOBS_GREEN_JQ" <<<'[{"status":"success"},{"status":"manual"},{"status":"failed","allow_failure":true}]' >/dev/null; echo $?)" "0"
+check "jobs green: real job failed" "$(jq -e "$JOBS_GREEN_JQ" <<<'[{"status":"success"},{"status":"failed","allow_failure":false}]' >/dev/null; echo $?)" "1"
 source <(sed -n '/^released() {/,/^}/p;/^relabel() {/,/^}/p' $W)
 rm -f $T/jira
 mkdir -p $LOG_DIR/DEV-1.verify-media $LOG_DIR/DEV-1.layout-media $LOG_DIR/DEV-2.verify-media; touch $LOG_DIR/DEV-1.log $LOG_DIR/DEV-1.verify.md
