@@ -367,7 +367,7 @@ FILENAME == DAYS {
   if ($14 != "-") warn = $14
   next
 }
-{ ns++; srow[ns] = $0; if ($20 + 0 > 0) stv[++nst] = $20 + 0 }
+{ ns++; srow[ns] = $0; if ($21 + 0 > 0) stv[++nst] = $21 + 0 }
 END {
   stmed = 0
   if (nst) { asort(stv); stmed = (nst % 2) ? stv[(nst + 1) / 2] : (stv[nst / 2] + stv[nst / 2 + 1]) / 2 }
