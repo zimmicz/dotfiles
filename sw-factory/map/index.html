@@ -211,7 +211,7 @@
   <figure>
     <h2>The full pipeline</h2>
     <div class="scroll">
-<svg class="fig" viewBox="0 0 1650 1290" role="img" aria-label="State machine of the software factory, with the two interactive modes (cf-ticket with two checkpoints, cf-epic with three) in the bottom band. A Sentry issue, a dependabot MR (stage deps) or my triage label creates a triage ticket. Stage new produces triaged. My ai-fix label starts stage impl, which opens a draft MR labelled ai-mr. Stage verify produces ai-verified or a one-time retry, then ai-verify-failed. Stage review (opus, read-only, full MR first, later only the delta since the last review, with the repo conventions injected) then produces ai-reviewed; a blocking finding gets one auto-fix round (ai-review-retry) with an incremental re-check, then ai-review-findings. I pass the cf-quiz comprehension quiz (Q in factory-dash), which sets ai-quizzed and turns the merge gate green; new commits drop it. I merge and release, then stage done sets ai-done. Replies in Jira loop back through stages reply and mr. A dispatcher with three slots runs the stages, and a separate conflict stage rebases my open MRs.">
+<svg class="fig" viewBox="0 0 1650 1290" role="img" aria-label="State machine of the software factory, with the two interactive modes (cf-ticket with two checkpoints, cf-epic with three) in the bottom band. A Sentry issue, a dependabot MR (stage deps) or my triage label creates a triage ticket. Stage new produces triaged. My ai-fix label starts stage impl, which opens a draft MR labelled ai-mr. Stage verify produces ai-verified or a one-time retry, then ai-verify-failed. Stage review (opus, read-only, full MR first, later only the delta since the last review, with the repo conventions injected) then produces ai-reviewed; a blocking finding gets one auto-fix round (ai-review-retry) with an incremental re-check, then ai-review-findings. I pass the cf-quiz comprehension quiz (Q in factory-dash), which sets ai-quizzed and turns the merge gate green; new commits drop it. I merge and release, then stage done sets ai-done. Replies in Jira loop back through stages reply and mr. A dispatcher with four slots runs the stages, and a separate conflict stage rebases my open MRs.">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-fg" d="M0 0 L10 5 L0 10 z"/></marker>
     <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="mk-a" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -223,7 +223,7 @@
   <rect class="band" x="20" y="12" width="1430" height="98" rx="10"/>
   <text class="mono b" x="38" y="34">DISPATCHER  every minute, Mon–Fri 06–18</text>
   <text class="tm" x="430" y="34">reads Jira labels + comments (only tickets assigned to me or unassigned), starts each stage as its own systemd unit, exits in seconds</text>
-  <rect class="chip-n" x="38" y="46" width="112" height="24" rx="6"/><text class="cn" x="94" y="62" text-anchor="middle">3 slots total</text>
+  <rect class="chip-n" x="38" y="46" width="112" height="24" rx="6"/><text class="cn" x="94" y="62" text-anchor="middle">4 slots total</text>
   <rect class="chip-n" x="160" y="46" width="104" height="24" rx="6"/><text class="cn" x="212" y="62" text-anchor="middle">impl: max 1</text>
   <rect class="chip-n" x="274" y="46" width="90" height="24" rx="6"/><text class="cn" x="319" y="62" text-anchor="middle">mr: max 1</text>
   <rect class="chip-n" x="374" y="46" width="250" height="24" rx="6"/><text class="cn" x="499" y="62" text-anchor="middle">review, verify, triage: max 1 each</text>
@@ -580,7 +580,7 @@
         <li>Nothing alerts when the dispatcher itself is dead; a missing “alive” heartbeat is the only sign.</li>
       </ul></div>
       <div class="card failc"><h3>Slots</h3><ul>
-        <li>Three long stages (impl, mr, a backend verify, an LLM conflict) can fill all three slots. Nothing preempts. <code>new</code> + <code>reply</code> share one <code>triage</code> slot (<code>TRIAGE_SLOTS</code>), so analysis can't take all three while a ticket further along waits.</li>
+        <li>Long stages (impl, mr, a backend verify, an LLM conflict) can fill all four slots. Nothing preempts. <code>new</code> + <code>reply</code> share one <code>triage</code> slot (<code>TRIAGE_SLOTS</code>), so analysis can't take them all while a ticket further along waits.</li>
         <li>A ticket whose stage waits for its class slot (e.g. <code>mr</code> behind <code>mr-1</code>) is held for that tick: its <code>verify</code> / <code>review</code> don't start on code a pending answer is about to change.</li>
         <li>CPU: every stage unit and the dispatcher run at <code>CPUWeight=20</code> + <code>Nice=10</code> (my terminal and browser: 100). Under load I get ~5/6 of the CPU, so stages slow down while I work, verify's Chromium included. Idle → all cores. <code>STAGE_CPU_WEIGHT=100</code> = off; <code>cpu.tsv</code> + PSI column in <code>ticks.tsv</code> measure it.</li>
         <li>Memory: impl / rfix units run with <code>MemoryHigh=7G</code>, mr with <code>6G</code>; above it the kernel reclaims cache and throttles the stage instead of swapping my browser out. No second impl / mr slot: free RAM already fell to 5.3 GB with one impl running. <code>mem.tsv</code> measures it.</li>

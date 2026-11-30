@@ -73,7 +73,7 @@ Failed resolve → rebase aborted, Slack line. One Slack line per MR head (also 
 
 | limit | what | knob |
 |---|---|---|
-| `slots/slot-1..N` | every stage takes one; none free → rest waits for the next tick | `SLOTS` (default 3) |
+| `slots/slot-1..N` | every stage takes one; none free → rest waits for the next tick | `SLOTS` (default 4) |
 | `slots/impl-1..K` | `impl` (local lint / typecheck / tests choke the laptop) | `IMPL_SLOTS` (default 1) |
 | `slots/mr-1..K` | `mr` (answers to my comments on an open MR; own cap so a long `impl` can't delay an answer) | `MR_SLOTS` (default 1) |
 | `slots/review-1..K` | `review` (opus, read-only; capped to bound cost). Its fix round `rfix` runs lint / tests, so it takes an `impl` slot | `REVIEW_SLOTS` (default 1) |
@@ -90,7 +90,7 @@ Usage limit (`You've hit your 5-hour limit · resets 5pm`): `stream` sees that r
 
 All locks are `flock -n -o`: `-o` keeps the lock fd out of claude / pnpm / MCP children, so a leftover background process can't hold a slot forever. Each stage unit gets `EnvironmentFile=~/.config/sw-factory.env` and the dispatcher's `PATH` (transient units inherit neither). `TRIAGE_DRY=1 factory-worker` prints what it would spawn, spawns nothing.
 
-Memory cap: impl / rfix units run with `MemoryHigh=7G`, mr with `6G` (`stage_mem`); above it the kernel reclaims page cache and throttles the stage instead of pushing my browser into swap. One impl / mr slot each, no second slot (free RAM fell to 5.3 GB with one impl running).
+Memory cap: impl / rfix units run with `MemoryHigh=7G`, mr with `6G` (`stage_mem`); above it the kernel reclaims page cache and throttles the stage instead of pushing my browser into swap. One impl / mr slot each, no second slot (free RAM fell to 5.3 GB with one impl running, before the cap). 2026-11-30: with the cap, lowest free RAM at a stage start rose 5.3 → 13.6 GB and the dispatcher hit "no free slot" 27× in a day → `SLOTS` 3 → 4 (the 4th slot takes only light stages; impl / mr keep their cap of 1). Worst case impl + mr + review + reply peaks ≈ 19 GB.
 
 CPU priority: every stage unit runs with `CPUWeight=20` (`STAGE_CPU_WEIGHT`, 100 = off) + `Nice=10`, the dispatcher the same via `sw-factory.service`. Setting it enables the cpu controller in `app.slice`, where my terminal + browser scopes sit at weight 100: when the CPU is full I get ~5/6 of it, factory stages split the rest evenly; idle → the factory takes all cores. Was: one FE `git commit` (lefthook tsc ×2 + vitest + eslint in parallel) asked ~20 cores of 12, CPU PSI `some` avg300 31 % during an impl run. Full test / lint / typecheck run once per implement run (`cf-ticket-headless` step 6a), scoped checks while iterating.
 
