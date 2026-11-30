@@ -2,7 +2,7 @@
 set -uo pipefail
 
 MAX=${MAX:-10}
-SLOTS=${SLOTS:-3} IMPL_SLOTS=${IMPL_SLOTS:-1} MR_SLOTS=${MR_SLOTS:-1} VERIFY_SLOTS=${VERIFY_SLOTS:-1} REVIEW_SLOTS=${REVIEW_SLOTS:-1}
+SLOTS=${SLOTS:-3} IMPL_SLOTS=${IMPL_SLOTS:-1} MR_SLOTS=${MR_SLOTS:-1} VERIFY_SLOTS=${VERIFY_SLOTS:-1} REVIEW_SLOTS=${REVIEW_SLOTS:-1} TRIAGE_SLOTS=${TRIAGE_SLOTS:-1}
 REPOS=~/work/cleverfarm/repos
 LOG_DIR=~/.local/state/sw-factory
 AI_MARK="AI triage (Claude, headless)"
@@ -1411,7 +1411,7 @@ fi
 zmodload zsh/datetime
 T0=$EPOCHREALTIME GLMODE=-
 
-stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; esac }
+stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; new|reply) echo triage ;; esac }
 stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
 stage_mem() { case $1 in impl|rfix) echo 7G ;; mr) echo 6G ;; *) echo infinity ;; esac }
 
@@ -1444,6 +1444,7 @@ spawn_stage() {
     [[ $CLS == verify ]] && N=$VERIFY_SLOTS
     [[ $CLS == mr ]] && N=$MR_SLOTS
     [[ $CLS == review ]] && N=$REVIEW_SLOTS
+    [[ $CLS == triage ]] && N=$TRIAGE_SLOTS
     pick_slot $CLS- $N || return 4
     CAP=($PICKED)
   fi
@@ -1523,12 +1524,12 @@ else
   REPLY_LABELS=triaged GRILL_HOLD=""
   [[ -n "${GRILL:-}" ]] && REPLY_LABELS="triaged, needs-answer" GRILL_HOLD=" AND labels not in (needs-answer)"
   REPLIES=$(search "project = DEV AND labels in ($REPLY_LABELS) AND labels not in (ai-mr) AND statusCategory != Done AND (statusCategory = \"To Do\" OR labels = ai-fix)" 20 | awaiting_reply)
-  IMPL=$(search "project = DEV AND labels = ai-fix$GRILL_HOLD AND statusCategory != Done ORDER BY updated ASC" 20 | not_awaiting)
+  IMPL=$(search "project = DEV AND labels = ai-fix$GRILL_HOLD AND statusCategory != Done ORDER BY created ASC" 20 | not_awaiting)
   if [[ -n "${GRILL:-}" && -z "${TRIAGE_DRY:-}" ]]; then
     search 'project = DEV AND labels = needs-answer AND statusCategory != Done' 20 | not_awaiting \
       | while read -r K R; do grill_remind $K; done
   fi
-  AIMR=$(search "$AIMR_JQL ORDER BY updated ASC" 100)
+  AIMR=$(search "$AIMR_JQL ORDER BY created ASC" 100)
   MR_REPLIES=$(aimr | awaiting_reply)
   GLCHECKED=($LOG_DIR/.glnotes-checked(Nmm-${GL_FULL_EVERY:-10}))
   if (( ! ${#GLCHECKED} )); then
@@ -1577,14 +1578,14 @@ fi
 LASTFAIL=($LOG_DIR/sentry-last.txt(Nmm-15))
 WORK=$(
   emit env "$ENVQ"
-  emit reply "$REPLIES"
   emit mr "$MR_REPLIES"
-  emit rfix "$RFIX"
-  emit verify "$VERIFY"
-  emit review "$REVIEW"
   emit conflict "$CONFLICT"
-  emit new "$NEW"
+  emit rfix "$RFIX"
+  emit review "$REVIEW"
+  emit verify "$VERIFY"
   emit impl "$IMPL"
+  emit reply "$REPLIES"
+  emit new "$NEW"
   emit done "$DONE"
   emit deps "$DEPS"
   if [[ -z "${1:-}" ]] && [[ "$(cat $LOG_DIR/sentry-today 2>/dev/null)" != "$(date +%F)" ]] && (( ! ${#LASTFAIL} )); then
