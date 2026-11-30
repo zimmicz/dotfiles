@@ -72,8 +72,14 @@ JQ_PROG='
 (try fromjson catch empty) as $d
 | select($d.timestamp != null)
 | ($d.timestamp[0:19] + "Z" | fromdateiso8601) as $t
-| select($t >= $ws and $t < $we)
 | ($t | strflocaltime("%Y-%m-%d")) as $day
+| (if ($d.type == "assistant") and ($d.isSidechain != true) and ($d.message.usage != null)
+     and (($d.message.model // "") | startswith("claude"))
+   then ["F", ($d.sessionId // "unknown"), $day, ($t | tostring),
+         (($d.message.usage.input_tokens // 0) + ($d.message.usage.cache_creation_input_tokens // 0)
+          + ($d.message.usage.cache_read_input_tokens // 0))] | @tsv
+   else empty end),
+  (select($t >= $ws and $t < $we)
 | (if ($d.type == "assistant") and ($d.requestId != null) and ($d.message.usage != null)
      and (($d.message.model // "") | startswith("claude"))
   then ["U", $d.requestId, $day, ($d.sessionId // "unknown"), $d.message.model,
@@ -102,7 +108,21 @@ JQ_PROG='
   else empty end),
   (if ($d.type == "assistant") and ($d.isSidechain != true)
    then ($d.message.content[]? | select(.type == "tool_use") | ["N", .id, .name] | @tsv)
-   else empty end)
+   else empty end),
+  (if $d.type == "assistant"
+   then ($d.message.content[]? | select(.type == "tool_use")
+         | (if (.name == "mcp__codegraph__codegraph_explore")
+                or ((.name == "Bash" or .name == "mcp__lean-ctx__ctx_shell")
+                    and ((.input.command // "") | test("(^|[;&|( ])codegraph +(explore|query|callers|callees|impact|node|search)")))
+            then "cg"
+            elif (.name | test("^mcp__lean-ctx__ctx_(read|search|compose|tree|glob|callgraph)$")) then "lctx"
+            elif .name == "Read" then "read"
+            else empty end) as $k
+         | ["K", ($d.sessionId // "unknown"), $day, $k] | @tsv)
+   else empty end),
+  (if ($d.attachment.command? == "codegraph prompt-hook") and ((($d.attachment.stdout // "") | length) > 0)
+   then ["H", ($d.sessionId // "unknown"), $day, ($d.attachment.stdout | length)] | @tsv
+   else empty end))
 '
 
 : > "$TMP/raw.tsv"
@@ -117,6 +137,9 @@ grep '^L' "$TMP/raw.tsv" 2>/dev/null | sort -t$'\t' -k2,2 -k4,4n > "$TMP/l.tsv"
 grep '^N' "$TMP/raw.tsv" 2>/dev/null | sort -u > "$TMP/n.tsv"
 grep '^R' "$TMP/raw.tsv" 2>/dev/null > "$TMP/r.tsv"
 grep '^C' "$TMP/raw.tsv" 2>/dev/null > "$TMP/c.tsv"
+grep '^F' "$TMP/raw.tsv" 2>/dev/null > "$TMP/f.tsv"
+grep '^K' "$TMP/raw.tsv" 2>/dev/null > "$TMP/k.tsv"
+grep '^H' "$TMP/raw.tsv" 2>/dev/null > "$TMP/h.tsv"
 
 : > "$TMP/lctx.tsv"
 if [ -f "$LCTX_EVENTS" ]; then
@@ -169,6 +192,12 @@ function mix(prefix, cost,   i, n, arr, out, k, best, bl, bk, used) {
   delete names; delete vals; delete used
   return out
 }
+function median(s,   a, n) {
+  n = split(s, a, " ")
+  if (n == 0) return 0
+  asort(a)
+  return (n % 2) ? a[(n + 1) / 2] : int((a[n / 2] + a[n / 2 + 1]) / 2)
+}
 function ht(n) {
   if (n >= 1000000) return sprintf("%.1fM", n / 1000000)
   if (n >= 1000) return sprintf("%.0fk", n / 1000)
@@ -200,6 +229,12 @@ FILENAME == RFILE {
   next
 }
 FILENAME == CFILE { comp[$3 SUBSEP $2]++; next }
+FILENAME == FFILE {
+  if (!($2 in ft) || $4 + 0 < ft[$2]) { ft[$2] = $4 + 0; fday[$2] = $3; fval[$2] = $5 }
+  next
+}
+FILENAME == KFILE { kc[$3 SUBSEP $2 SUBSEP $4]++; dk[$3 SUBSEP $4]++; next }
+FILENAME == HFILE { hc[$3 SUBSEP $2] += $4; dh[$3] += $4; dhn[$3]++; next }
 FILENAME == PRICES {
   if ($0 ~ /^#/ || NF < 3) next
   if ($1 == "DEFAULT") { pin["DEFAULT"] = $2; pout["DEFAULT"] = $3; next }
@@ -236,6 +271,7 @@ FILENAME == LFILE {
   if (rk == "DEFAULT") dunknown[day] = 1
 }
 END {
+  for (s in ft) if (ft[s] >= WS) { st[fday[s] SUBSEP s] = fval[s]; sv[fday[s]] = sv[fday[s]] " " fval[s] }
   for (i = 1; i <= nk; i++) {
     key = keys[i]
     proj = sproj[key]
@@ -247,7 +283,9 @@ END {
           sreq[key], s_in[key], s5[key], s1[key], scr[key], sout[key],
           sprintf("%.6f", scost[key]), l,
           int(sctx[key] / sreq[key]), speak[key], sth[key], nsub[key] + 0, comp[key] + 0,
-          int(ttot[key]), tools(key) > SESSOUT
+          int(ttot[key]), tools(key),
+          st[key] + 0, kc[key SUBSEP "cg"] + 0, kc[key SUBSEP "lctx"] + 0, kc[key SUBSEP "read"] + 0,
+          hc[key] + 0 > SESSOUT
   }
   for (i = 1; i <= nd; i++) {
     day = days[i]
@@ -258,7 +296,9 @@ END {
     print day, ns, dreq[day], din[day], d5[day], d1[day], dcr[day], dout[day],
           sprintf("%.6f", dcost[day]), mix("D" SUBSEP day, dcost[day]),
           (lo[day] + 0), (ls[day] + 0), sprintf("%.6f", (ls[day] + 0) * rate),
-          (dunknown[day] ? "unknown-model-priced-as-opus" : "-") > DAYOUT
+          (dunknown[day] ? "unknown-model-priced-as-opus" : "-"),
+          median(sv[day]), dk[day SUBSEP "cg"] + 0, dk[day SUBSEP "lctx"] + 0, dk[day SUBSEP "read"] + 0,
+          dh[day] + 0, dhn[day] + 0 > DAYOUT
   }
 }
 AWK
@@ -270,7 +310,9 @@ awk -f "$TMP/agg.awk" \
   -v CW5M="$CW5M" -v CW1H="$CW1H" -v CR="$CR" \
   -v SESSOUT="$TMP/sessions.new" -v DAYOUT="$TMP/days.new" \
   -v NFILE="$TMP/n.tsv" -v RFILE="$TMP/r.tsv" -v CFILE="$TMP/c.tsv" \
-  "$PRICES" "$TMP/lctx.tsv" "$TMP/l.tsv" "$TMP/n.tsv" "$TMP/r.tsv" "$TMP/c.tsv" "$TMP/u.tsv"
+  -v FFILE="$TMP/f.tsv" -v KFILE="$TMP/k.tsv" -v HFILE="$TMP/h.tsv" -v WS="$WSTART" \
+  "$PRICES" "$TMP/lctx.tsv" "$TMP/l.tsv" "$TMP/n.tsv" "$TMP/r.tsv" "$TMP/c.tsv" \
+  "$TMP/f.tsv" "$TMP/k.tsv" "$TMP/h.tsv" "$TMP/u.tsv"
 
 sort -t$'\t' -k1,1 -k12,12gr "$TMP/sessions.new" -o "$TMP/sessions.new"
 sort -t$'\t' -k1,1 "$TMP/days.new" -o "$TMP/days.new"
@@ -320,12 +362,17 @@ FILENAME == DAYS {
   nd++
   sessions += $2; req += $3; in_t += $4; c5 += $5; c1 += $6; cr += $7; out += $8
   cost += $9; lo += $11; ls += $12; lsusd += $13
+  cg += $16; lx += $17; rd += $18; hk += $19; hkn += $20
   if ($10 != "") mixday[$1] = $10
   if ($14 != "-") warn = $14
   next
 }
-{ ns++; srow[ns] = $0 }
+{ ns++; srow[ns] = $0; if ($20 + 0 > 0) stv[++nst] = $20 + 0 }
 END {
+  stmed = 0
+  if (nst) { asort(stv); stmed = (nst % 2) ? stv[(nst + 1) / 2] : (stv[nst / 2] + stv[nst / 2 + 1]) / 2 }
+  ctxline = sprintf("startup %s tokens (median first request, %d sessions) · lookups: codegraph %d · lean-ctx %d · Read %d · codegraph hook %d× %s chars",
+    ht(stmed), nst, cg, lx, rd, hkn, ht(hk))
   inside = in_t + c5 + c1 + cr
   crshare = inside > 0 ? (cr / inside) * 100 : 0
   mixall = ""
@@ -340,6 +387,7 @@ END {
       ht(inside), crshare, ht(c5), ht(c1), ht(in_t)
     printf "- output %s\n", ht(out)
     printf "- rolling: 7d %s · 30d %s\n", usd(r[1]), usd(r[2])
+    printf "- %s\n", ctxline
     if (lo > 0)
       printf "- lean-ctx: %s of %s tool tokens compressed away (~%s saved, lower bound; 7d %s · 30d %s)\n",
         ht(ls), ht(lo), usd(lsusd), usd(r[3]), usd(r[4])
@@ -382,6 +430,7 @@ END {
     if (lo > 0)
       printf "lean-ctx: %s of %s tool tokens compressed away (~%s saved, lower bound)\n",
         ht(ls), ht(lo), usd(lsusd)
+    print ctxline
     if (warn != "" && warn != "-") printf "note: %s\n", warn
     print "notional = list API prices, not plan billing"
   }

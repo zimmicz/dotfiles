@@ -38,5 +38,6 @@ Goal: can they coexist, does a routing rule beat either alone.
 - [ ] CLAUDE.local.md: workflow gotchas into personal skills (~1.2k)
 - [ ] ponytail plugin off (~1-1.5k)
 - [ ] Deny unused built-in tools, verify with `/context` that deny strips them (~1-2k)
-- [ ] usage-report.sh: per-session codegraph / lean-ctx / Read call counts + hook-injected chars (hook output is `attachment.stdout` where `attachment.command == "codegraph prompt-hook"`)
+- [x] usage-report.sh (2026-11-30): startup tokens (input of the first main-thread request; `/context` undercounts, 59.4k shown vs 94.8k sent in the audit session), codegraph / lean-ctx lookup / Read calls (incl. subagents), codegraph hook injections + chars. New columns appended: sessions.tsv 21-25 (startup, cg, lctx, read, hook chars), daily.tsv 15-20 (startup median, cg, lctx, read, hook chars, hook count). Summary line in md + slack. Backfill: `usage-report.sh --month`
+- [ ] Dashboard (usage-dashboard.html): startup median trend + lookup mix chart from the new columns
 - [ ] Disk only: ~39 stale `~/.claude/plugins/cache/temp_git_*` dirs
