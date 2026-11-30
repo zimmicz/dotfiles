@@ -31,7 +31,8 @@ Goal: can they coexist, does a routing rule beat either alone.
 ## Other cuts (from the 2026-11-30 audit)
 
 - [ ] codegraph prompt hook: remove or replace by a one-line PreToolUse hint (Serena pattern)
-- [ ] MCP servers: drop atlassian (curl + ~/bin/jira), GitLab (glab), local sentry (claude.ai dup), playwright-test (agents only), figma on demand; unused claude.ai connectors (~4-6k)
+- [x] MCP servers (2026-11-30): cf-farm-frontend `.claude/settings.local.json` `enabledMcpjsonServers` = `["playwright"]` (main + worktrees having the key). Dropped atlassian, GitLab, local sentry, playwright-test, figma. 30d calls: playwright 7951, figma 7, playwright-test 4, atlassian 4, sentry 0, GitLab 0. Re-enable figma for design work via `/mcp`
+- [ ] claude.ai connectors (manual, claude.ai settings): disconnect Notion (0 calls/30d, 77 tools), Claude Data (0), Meetings (1), Excalidraw / Cloudflare / BigQuery / Google Docs / UXKIN / FutureAILeader (0, unauthenticated). Keep Sentry (377), Calendar (12), Drive, Slack
 - [ ] Skills: `disable-model-invocation: true` on factory-only skills (test a headless run first); slack plugin, anthropic-skills, cowork (~2-4k)
 - [ ] LEARNED.md: enforce cap 50 (82 now), quotes to archive file, workflow bullets into skills (~3-4k)
 - [ ] CLAUDE.local.md: workflow gotchas into personal skills (~1.2k)
