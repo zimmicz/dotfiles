@@ -646,6 +646,7 @@ verify() {
     [[ -s $SKIP ]] && echo "  skip (DATA last round, holdout unchanged): $(grep -oE '^S[0-9]+' $SKIP | paste -sd, -)" | tee -a $LOG || rm -f $SKIP
   fi
   rm -rf $OUT $MEDIA
+  [[ $KIND == ui ]] && mkdir -p $MEDIA
   if [[ $KIND == ui && -z "$EN" && ${(j:,:)RS} == can-frontend ]] && ! grep -q '^NONE:' $SCEN; then
     { echo "VERDICT: unverified (can-frontend has no reachable preview)"
       sed -nE "$NOPREVIEW_SED" $SCEN } >$OUT
@@ -658,8 +659,8 @@ verify() {
   (cd $WT0 && TMPDIR=$HOME/cf-env-tmp claude -p "/cf-holdout-$KIND $KEY repos=${(j:,:)TARGETS} branch=${WT0:t}${EN:+ env=$EN $DEP}$([[ $KIND == ui ]] && echo " video=$MEDIA")${4:+ failed=$4}$([[ -s $SKIP ]] && echo " skip=$SKIP")" \
     --model sonnet --settings "$HEADLESS_SETTINGS" \
     --strict-mcp-config --mcp-config "$MCP" \
-    --allowedTools "Read Skill Write(/$OUT) Write(/$MEDIA/narration.tsv) mcp__playwright Bash(glab mr note:*) Bash(glab api:*) Bash($CF_ENV:*) Bash(jq:*) Bash(curl:*) Bash(bash $HOME/.claude/skills/cf-holdout-ui/narrate.sh $MEDIA $KEY) Bash(bash $HOME/.claude/skills/cf-holdout-api/run-scenarios.sh:*)" \
-    --disallowedTools "$NO_SHIP $NO_REPO_WRITE Edit Bash(git:*) Edit(/$HOLDOUT/**) Read(/$TNOTES/**) Read(/$SUSPECT/**) Read(/$PROPOSED/**)" \
+    --allowedTools "Read Skill Write(/$OUT) Write(/$MEDIA/narration.tsv) mcp__playwright Bash(glab mr note:*) Bash(glab mr view:*) Bash(glab api:*) Bash($CF_ENV:*) Bash(jq:*) Bash(curl:*) Bash(bash $HOME/.claude/skills/cf-holdout-ui/narrate.sh $MEDIA $KEY) Bash(bash $HOME/.claude/skills/cf-holdout-api/run-scenarios.sh:*)" \
+    --disallowedTools "$NO_SHIP $NO_REPO_WRITE Edit Bash(git:*) Bash(glab api -X:*) Bash(glab api --method:*) Edit(/$HOLDOUT/**) Read(/$TNOTES/**) Read(/$SUSPECT/**) Read(/$PROPOSED/**)" \
     --output-format stream-json --verbose </dev/null 2>>$LOG | stream >>$LOG)
   local VERDICT=$(head -1 $OUT 2>/dev/null) U
   echo "  ${VERDICT:-no report}" | tee -a $LOG

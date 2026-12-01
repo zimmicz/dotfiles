@@ -48,5 +48,6 @@ You are the verifier, not the implementer. You did not write this code and must 
 - Never edit code, the scenarios file, or git state.
 - A `Conversation compacted` notice mid-run → re-read this skill (`~/.claude/skills/cf-holdout-ui/SKILL.md`), the scenarios file and your `<KEY>.verify.md` so far before the next scenario.
 - Don't soften: Then not met = fail, even if it "almost" works.
-- FE-only: MR's `amplify-preview-url` note not showing `@ <sha>` (stale build) → `VERDICT: blocked`, say so.
+- FE-only: MR's `amplify-preview-url` note not showing `@ <sha>` (stale build) → `VERDICT: blocked`, say so. Read notes with `glab api projects/<project id>/merge_requests/<iid>/notes` (GET only), `<sha>` = the one in `repos=`. `git` is denied, don't try it.
+- Media dir `video=` exists already, don't `mkdir`. Bash is limited to `glab`, `curl`, `jq`, `cf-env.sh`, `narrate.sh`; a denied call → don't retry it another way, report `blocked`.
 - dyn-env create/redeploy fails → `VERDICT: blocked` with the failing job, destroy what was created (never an `env=` one).
