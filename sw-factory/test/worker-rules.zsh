@@ -130,4 +130,33 @@ check "shadow: verdict + summed cost logged" "$(tail -1 $LOG_DIR/DEV-9.log)" '  
 check "shadow: verifier gets all five lens reports" "$(grep -o 'lenses=[^ ]*' $T/vprompt | tr ',' '\n' | grep -c '\.md$')" "5"
 REVIEW_SHADOW=0 shadow_review DEV-9 r1
 check "shadow: off → nothing" "$(wc -l <$T/shadow)" "6"
+source <(sed -n '/^blocked_by() {/,/^}/p;/^be_mrs() {/,/^}/p;/^dep_envs() {/,/^}/p' $W)
+why() { return 2 }
+ENVPROJ=envproj
+ISSUE='{"fields":{"labels":["repo-cf-farm-frontend"],"parent":{"key":"DEV-100"},"issuelinks":[
+ {"type":{"inward":"is blocked by"},"inwardIssue":{"key":"DEV-1","fields":{"status":{"name":"Review","statusCategory":{"key":"indeterminate"}}}}},
+ {"type":{"inward":"is blocked by"},"inwardIssue":{"key":"DEV-2","fields":{"status":{"name":"Review","statusCategory":{"key":"indeterminate"}}}}}]}}'
+jira() { print -r -- $ISSUE }
+jql() { print -r -- '{"issues":[{"key":"DEV-1","fields":{"labels":[]}},{"key":"DEV-2","fields":{"labels":[]}}]}' }
+DYN='[{"name":"dynamic/dev-100-feature"}]'
+glab() {
+  case $2 in
+    *environments*) print -r -- $DYN ;;
+    *search=DEV-1\&*) print -r -- '[{"state":"opened","source_branch":"DEV-1-be","references":{"full":"cleverfarm/cleverfarm/agroevidence!1"}}]' ;;
+    *) print -r -- '[]' ;;
+  esac
+}
+rm -f $LOG_DIR/DEV-9.blocked-env
+check "blocked_by: BE on epic env skipped, other kept" "$(blocked_by DEV-9)" "DEV-2"
+check "blocked_by: skipped blocker + env recorded" "$(cat $LOG_DIR/DEV-9.blocked-env)" "DEV-1 dev-100-feature Review"
+DYN='[]'
+check "blocked_by: no env up → both wait" "$(blocked_by DEV-9)" "DEV-1,DEV-2"
+check "blocked_by: env file removed" "$(test -e $LOG_DIR/DEV-9.blocked-env; echo $?)" "1"
+DYN='[{"name":"dynamic/dev-100-feature"}]'
+ISSUE=${ISSUE/repo-cf-farm-frontend/repo-agroevidence}
+check "blocked_by: BE ticket → env ignored" "$(blocked_by DEV-9)" "DEV-1,DEV-2"
+ISSUE='{"fields":{"labels":["repo-cf-farm-frontend"],"issuelinks":[]}}'
+check "blocked_by: no blocker → not blocked" "$(blocked_by DEV-9; echo $?)" "1"
+jira() { return 1 }
+check "blocked_by: lookup failed → blocked" "$(blocked_by DEV-9)" "lookup failed"
 exit $fails
