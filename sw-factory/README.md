@@ -104,6 +104,7 @@ Sentry (fe-monitoring, can-frontend)
   ▼
 DEV Bug  [triage, sentry-<SHORTID>…, repo-<repo>]      assigned to me in Sentry; description ends with "Belongs in Sentry?" verdict
   │  factory-worker          every minute: cf-work --no-claim → claude -p "/cf-work-headless KEY"
+  │                          (bug cause not clear from code → Playwright MCP reproduces it on nightly, login via e2e.env secrets, read-only)
   ▼  GRILL=1 only: blocking gaps in the ticket?
 [needs-answer]  Czech Jira comment: Zjištěno + numbered Otázky, each with a recommended answer; no PLAN.md, blocks ai-fix
   │  I reply "ok" / "ok, 3 jinak: …"  →  analysis re-runs: more questions → next round (no cap), none ↓
