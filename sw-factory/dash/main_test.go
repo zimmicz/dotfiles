@@ -365,3 +365,17 @@ func TestUnverifiedIDs(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestBlockedEnv(t *testing.T) {
+	old := stateDir
+	stateDir = t.TempDir()
+	defer func() { stateDir = old }()
+	if got := blockedEnv("DEV-1"); got != "" {
+		t.Fatalf("no file: got %q", got)
+	}
+	os.WriteFile(filepath.Join(stateDir, "DEV-1.blocked-env"), []byte("DEV-2 dev-9-x\nDEV-3 dev-9-x Code review\n\n"), 0o644)
+	want := "DEV-2 not merged, on env dev-9-x → verify there · DEV-3 Code review not merged, on env dev-9-x → verify there"
+	if got := blockedEnv("DEV-1"); got != want {
+		t.Fatalf("got %q", got)
+	}
+}

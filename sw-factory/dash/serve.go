@@ -207,7 +207,27 @@ func (s *server) out(r row) rowOut {
 	if r.running {
 		o.Ball, o.Next = "factory", "running: "+or(r.phase, "worker")
 	}
+	if e := blockedEnv(r.key); e != "" && !o.Hidden {
+		o.Next += " · " + e
+	}
 	return o
+}
+
+func blockedEnv(key string) string {
+	b, _ := os.ReadFile(filepath.Join(stateDir, key+".blocked-env"))
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 2 {
+			continue
+		}
+		s := f[0]
+		if len(f) > 2 {
+			s += " " + strings.Join(f[2:], " ")
+		}
+		out = append(out, s+" not merged, on env "+f[1]+" → verify there")
+	}
+	return strings.Join(out, " · ")
 }
 
 var scenarioIDRe = regexp.MustCompile(`(?m)^S\d+`)
