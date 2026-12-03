@@ -111,3 +111,9 @@ Not auto-loaded. Evidence (user quotes, tickets, dates) for the rules in LEARNED
 - Headless /cf-ticket: never skip `/check-layout` or standards review on an assumed blocker; preview login works w/ `.env` fe-automation creds. User asked why both were skipped (DEV-3592).
 - New `tests/FIXTURES.md` row: only farms w/ `Safe to write = yes` when the scenario writes (customer farms out even if data fits); every id browser-verified on the preview first (login, open, see the control, cancel); include the SQL snippet that reproduces the list, rows only for ids actually verified. User: "Mělo by tohle být ve FIXTURES.md?" → "ano, ověř v prohlížeči a přidej do !4435" (DEV-3604 INVALID-PARCEL-ACTION).
 - Jira/MR text w/ domain terms → read `git show origin/develop:GLOSSARY.md` first (main checkout can be stale, file missing), don't copy terms from other tickets. Took „megaosev" from DEV-3673, glossary says „skupina osevů". User: "proc pouzivas megaosev? mel bys respektovat glossary" (DEV-3681).
+- 2026-12-01 LEARNED.md: sw-factory/dotfiles work → no Jira ticket, branch in dotfiles — User: "Udělejme to tady bez ticketu, klidně ve větvi."
+- 2026-12-01 LEARNED.md: known standard → name it in one line, don't copy rules — User: "can't we just say use "simplified technical english""
+- 2026-12-02 LEARNED.md: zero-hit detector ≠ absence, validate vs known positives — User: "hmm... isn't adr lacking because of the headless runs?"
+- 2026-12-02 LEARNED.md: recommendations one per message — User: "Jaká jsou tvá doooruceni? Po jednom"
+- 2026-12-02 LEARNED.md: zero-hit detector ≠ absence, validate vs known positives — User: "hmm... isnt adr lacking because of the headless runs?"
+- 2026-12-02 LEARNED.md: recommendations one per message — User: "Jaká jsou tvá doooruceni? Po jednom"
