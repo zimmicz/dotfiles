@@ -643,8 +643,20 @@ func tmuxWindow(detached bool, name, cmd string) error {
 type actionReq struct {
 	Key, Action, Repo, Tab, Text string
 	Title, Type, Epic            string
-	Dry                          bool
+	Dry, Filler                  bool
 	Images                       map[string]string
+}
+
+func intakeLabel(filler bool) string {
+	if filler {
+		return "filler"
+	}
+	return "triage"
+}
+
+func headroomStatus() string {
+	b, _ := os.ReadFile(filepath.Join(stateDir, "headroom.status"))
+	return strings.TrimSpace(string(b))
 }
 
 func (s *server) editFiles(r row, tab string) error {
@@ -750,19 +762,20 @@ func newTicket(a actionReq) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	l := intakeLabel(a.Filler)
 	if len(a.Images) > 0 {
 		desc, err := attachPasted(key, a.Text, "new", a.Images)
 		if err != nil {
-			return "", fmt.Errorf("%s created without triage: %w", key, err)
+			return "", fmt.Errorf("%s created without %s: %w", key, l, err)
 		}
 		if err := jiraReq("PUT", "/rest/api/2/issue/"+key, map[string]any{"fields": map[string]string{"description": desc}}, nil); err != nil {
-			return "", fmt.Errorf("%s created without triage: %w", key, err)
+			return "", fmt.Errorf("%s created without %s: %w", key, l, err)
 		}
 	}
-	if err := relabel(key, "", "triage"); err != nil {
-		return "", fmt.Errorf("%s created without triage: %w", key, err)
+	if err := relabel(key, "", l); err != nil {
+		return "", fmt.Errorf("%s created without %s: %w", key, l, err)
 	}
-	return key + " created (" + a.Type + ", repo-" + a.Repo + ", triage)", nil
+	return key + " created (" + a.Type + ", repo-" + a.Repo + ", " + l + ")", nil
 }
 
 func (s *server) acceptHoldout(key string) error {
@@ -804,7 +817,22 @@ func (s *server) action(a actionReq) (ask string, run func() (string, error), ki
 		if a.Epic != "" {
 			epic = ", epic " + a.Epic
 		}
-		return fmt.Sprintf("create %s %q in active sprint, labels triage + repo-%s%s?", a.Type, a.Title, a.Repo, epic), func() (string, error) { return newTicket(a) }, true, nil
+		return fmt.Sprintf("create %s %q in active sprint, labels %s + repo-%s%s?", a.Type, a.Title, intakeLabel(a.Filler), a.Repo, epic), func() (string, error) { return newTicket(a) }, true, nil
+	}
+	if a.Action == "fill" {
+		key := strings.ToUpper(strings.TrimSpace(a.Key))
+		switch {
+		case !jiraKey.MatchString(key):
+			return "", nil, false, fmt.Errorf("F needs a jira ticket")
+		case !slices.Contains(repos(), a.Repo):
+			return "", nil, false, fmt.Errorf("unknown repo %q", a.Repo)
+		}
+		if r, ok := s.find(key); ok && !r.todo {
+			return "", nil, false, fmt.Errorf("%s is already in the factory", key)
+		}
+		return "queue " + key + " as filler: add filler + repo-" + a.Repo + " (taken in when usage has room, autopilot to draft MR)?", func() (string, error) {
+			return key + " queued as filler (repo-" + a.Repo + ")", feed(key, a.Repo, "filler")
+		}, true, nil
 	}
 	r, ok := s.find(a.Key)
 	if !ok {
@@ -845,7 +873,7 @@ func (s *server) action(a actionReq) (ask string, run func() (string, error), ki
 		if !slices.Contains(repos(), a.Repo) {
 			return "", nil, false, fmt.Errorf("unknown repo %q", a.Repo)
 		}
-		return "feed " + r.key + " to factory: add triage + repo-" + a.Repo + "?", func() (string, error) { return r.key + " fed to factory (repo-" + a.Repo + ")", feed(r.key, a.Repo) }, true, nil
+		return "feed " + r.key + " to factory: add triage + repo-" + a.Repo + "?", func() (string, error) { return r.key + " fed to factory (repo-" + a.Repo + ")", feed(r.key, a.Repo, "triage") }, true, nil
 	case "reply":
 		text := strings.TrimSpace(a.Text)
 		if !isTicket {
@@ -1255,7 +1283,7 @@ func (s *server) handler() http.Handler {
 		}
 		depsAgo, depsLines := depsLane()
 		writeJSON(w, map[string]any{"DepsAgo": depsAgo, "DepsLines": depsLines, "Rows": out, "Busy": workerBusy(), "Svc": strings.TrimSpace(string(svc)), "JiraErr": jerr,
-			"JiraAge": int(time.Since(s.jiraAt).Seconds()), "Status": s.status, "Repos": repos(), "Cols": boardCols, "Tabs": webTabs})
+			"JiraAge": int(time.Since(s.jiraAt).Seconds()), "Status": s.status, "Repos": repos(), "Cols": boardCols, "Tabs": webTabs, "Usage": headroomStatus()})
 	})
 	mux.HandleFunc("GET /api/nosprint", func(w http.ResponseWriter, r *http.Request) {
 		is, err := search("assignee = currentUser() AND statusCategory != Done AND status not in (\"On nightly\", \"Release candidate\", Rejected) AND (sprint is EMPTY OR sprint in futureSprints()) AND (sprint is EMPTY OR sprint not in openSprints()) ORDER BY updated DESC")

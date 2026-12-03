@@ -1045,12 +1045,22 @@ VERIFY_JQ='any(IN("ai-verified", "ai-verify-failed", "ai-review-retry")) | not'
 JOBS_GREEN_JQ='all(.[]; .status == "success" or .status == "manual" or .status == "skipped" or (.status == "failed" and .allow_failure))'
 aimr() { jq -c "{issues: [.issues[]? | select(.fields.labels | ${1:-true})][:20]}" <<<$AIMR }
 
+autopilot() {
+  [[ ${FILL_AUTOPILOT:-1} == 1 ]] && has_label $1 ai-filler || return 1
+  local U
+  [[ -f $HOLDOUT/$1.md ]] || { note $1 "filler autopilot: no holdout scenarios, waits for you at plan gate (add \`ai-fix\`)"; return 0 }
+  if U=$(unrunnable $1); then note $1 "filler autopilot: no holdout scenario can run ($U), waits for you at plan gate"; return 0; fi
+  relabel $1 "" ai-fix
+  info $1 "filler autopilot: plan approved, ai-fix added"
+  note $1 "filler autopilot: plan approved without you, implementing next tick"
+}
+
 stage_new() {
   local ID=$(snap_human $1)
   if analyze $1 ${2-}; then
     mark_handled $1 $ID
     if [[ "$(grill_outcome $1)" == ASK ]]; then grill_bump $1; relabel $1 triage needs-answer; note $1 "questions posted, \`needs-answer\` (round $(<$LOG_DIR/$1.round)), reply in Jira"
-    else relabel $1 triage triaged; note $1 "triaged, PLAN.md ready (add \`ai-fix\` to implement)"; fi
+    else relabel $1 triage triaged; autopilot $1 || note $1 "triaged, PLAN.md ready (add \`ai-fix\` to implement)"; fi
   else relabel $1 triage triage-failed; note $1 "triage failed, see \`$LOG_DIR/$1.log\`"; fi
 }
 
@@ -1067,7 +1077,7 @@ stage_reply() {
       note $1 "your reply answered, more questions (round $(<$LOG_DIR/$1.round)), reply in Jira"
     else
       [[ -n "${GRILL:-}" ]] && has_label $1 ai-fix-failed && unlabel $1 ai-fix-failed
-      if [[ $CUR == needs-answer ]]; then relabel $1 needs-answer triaged; note $1 "questions settled, PLAN.md ready (add \`ai-fix\` to implement)"
+      if [[ $CUR == needs-answer ]]; then relabel $1 needs-answer triaged; autopilot $1 || note $1 "questions settled, PLAN.md ready (add \`ai-fix\` to implement)"
       else info $1 "your reply answered"; fi
     fi
   else relabel $1 $CUR triage-failed; note $1 "reply follow-up failed, parked as \`triage-failed\` (re-add \`triage\` to retry), see \`$LOG_DIR/$1.log\`"; fi
@@ -1581,9 +1591,9 @@ else
     done | head -$MAX)
   if [[ -z "$NEW" && $HR_OK == 0 ]]; then
     FILL_MAX=${FILL_MAX_WAITING:-3}
-    FW=$(search 'project = DEV AND labels = ai-filler AND labels not in (ai-fix, ai-mr) AND statusCategory != Done' $FILL_MAX | jq '.issues | length')
+    FW=$(search "project = DEV AND labels = ai-filler AND statusCategory != Done AND status not in ($SHIPPED_ST)" $FILL_MAX | jq '.issues | length')
     if (( FW >= FILL_MAX )); then
-      HR+=", filler: $FW waiting for you"
+      HR+=", filler: $FW in flight (not merged)"
     else
       FK=$(search 'project = DEV AND labels = filler AND labels not in (triage) AND issuetype != Epic AND statusCategory = "To Do" ORDER BY rank ASC' 20 \
         | jq -r '[.issues[] | select(any(.fields.labels[]; startswith("repo-")))][0].key // empty')

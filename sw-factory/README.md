@@ -12,7 +12,7 @@ My job = intent in, decisions at gates, judge results. Agents do the rest.
 |---|---|---|
 | Sentry bug | nothing — 1/day, only when no Sentry ticket is open | ticket → analysis → waits for me |
 | any ticket I'd rather not code myself | add labels `triage` + `repo-<dir>` (one per repo) | same as Sentry, from analysis on |
-| work for spare usage, no rush | add labels `filler` + `repo-<dir>`, order by Jira rank | takes the top one when usage has headroom (Usage pacing), then same as `triage` |
+| work for spare usage, no rush | `factory-dash` `F` on a To Do row or in view `3` (no sprint) → repo picker → labels `filler` + `repo-<dir>`; new ticket: `n` + tick **filler**. Order by Jira rank | takes the top one when usage has headroom (Usage pacing), analysis, autopilot approves the plan, implement / verify / review → draft MR. I only merge |
 | new work, no ticket yet (e.g. "can-frontend npm → pnpm") | `n` in `factory-dash`: title (Czech), repo, type (Technical / Task / Bug), optional epic, description (`Ctrl+V` pastes images), `Ctrl+Enter` → confirm | DEV ticket assigned to me, active sprint, Product from the repo (`product()` in `dash/main.go`), labels `repo-<dir>` + `triage` (added last, after images are attached) → analysis next tick |
 | dependabot MR (cf-farm-frontend, can-frontend) | nothing | `deps-triage` every 30 min: one ticket per bot MR, see Dependabot lane |
 | ticket I want to drive | `cf-work DEV-X` → `/cf-ticket` | interactive, 2 checkpoints |
@@ -66,7 +66,7 @@ Failed resolve → rebase aborted, Slack line. One Slack line per MR head (also 
 | verify result | `~/.local/state/sw-factory/<KEY>.verify.md` (+ screenshot paths), video: one raw recording per scenario `<KEY>.verify-media/S<n>.webm` + `narration.tsv` (Czech sentences per scenario, written by the verifier from scenarios + results, never PLAN.md) → `narrate.sh` (edge-tts `cs-CZ-AntoninNeural` via `uvx edge-tts@7.3.1`, title card per scenario (no recording, e.g. blocked → its sentences shown on the card too), waits cut by ffmpeg mpdecimate, VP9 crf 40, chapters) → `<KEY>.short.webm` (the one uploaded; narrate fails → note without video), MR note with uploaded video link |
 | did the timer run / crash | `journalctl --user -u sw-factory --since today` (dispatcher); a stage: `journalctl --user -u sw-factory-<KEY>-<stage>`; running stages: `systemctl --user list-units 'sw-factory-*'` |
 | re-run one stage | `factory-worker DEV-X` (analyze / implement if `ai-fix`), `factory-worker DEV-X --verify`. Spawns the stage detached; no free slot or ticket already running → exit 75 |
-| why wasn't X picked up | `filler` ticket or off-hours → `cat ~/.local/state/sw-factory/headroom.status` (usage verdict, `full` = no room, filler queue / waiting count). Else X assigned to someone else (factory + factory-dash only take tickets assigned to me or unassigned; reassign = hand-off), or slots below: all `SLOTS` busy, or X is `impl`/`mr` and `impl-*` is full, or X is `new`/`reply` and `triage-*` is full, or X is `verify` and its preview isn't ready (pipeline not green / Amplify note missing) → retried next tick |
+| why wasn't X picked up | `filler` ticket or off-hours → `cat ~/.local/state/sw-factory/headroom.status` (usage verdict, `full` = no room, filler queue / in-flight count; same line as the usage pill in `factory-dash`'s top bar, hover = full text). Else X assigned to someone else (factory + factory-dash only take tickets assigned to me or unassigned; reassign = hand-off), or slots below: all `SLOTS` busy, or X is `impl`/`mr` and `impl-*` is full, or X is `new`/`reply` and `triage-*` is full, or X is `verify` and its preview isn't ready (pipeline not green / Amplify note missing) → retried next tick |
 | kill one stage | `systemctl --user stop sw-factory-<KEY>-<stage>` |
 | interactive sub-agents (`/cf-ticket` verify, `/cf-epic` slices) | inside that session only (agent panel / transcript), not in the dashboard |
 
@@ -99,7 +99,8 @@ Usage limit (`You've hit your 5-hour limit · resets 5pm`): `stream` sees that r
 
 No snapshot → no headroom. What it gates:
 - **Off-hours** (outside Mon–Fri 06–18; the timer runs 24/7): no headroom → only `done` spawns, every LLM stage waits. Headroom → the full pipeline runs, same as daytime. `deps` + `sentry` run in work hours only; no "alive" Slack line off-hours.
-- **Filler intake**, day and night: no `triage` ticket queued + headroom + fewer than `FILL_MAX_WAITING` (3) `ai-filler` tickets waiting for me (not `ai-fix` / `ai-mr`, not Done) → the top `filler` ticket by Jira rank (To Do, has a `repo-*` label, not an epic) gets `filler` → `triage` + `ai-filler`, Slack line `filler taken in`. From there the normal pipeline, my plan gate included.
+- **Filler intake**, day and night: no `triage` ticket queued + headroom + fewer than `FILL_MAX_WAITING` (3) `ai-filler` tickets in flight (not Done, not merged = not `$SHIPPED_ST`) → the top `filler` ticket by Jira rank (To Do, has a `repo-*` label, not an epic) gets `filler` → `triage` + `ai-filler`, Slack line `filler taken in`. From there the normal pipeline.
+- **Filler autopilot** (2026-12-03, `FILL_AUTOPILOT=0` turns it off): an `ai-filler` ticket whose analysis ends without questions (or whose questions I answered) gets `ai-fix` by itself, Slack line `filler autopilot: plan approved without you`. Not when there is no `holdout/<KEY>.md` or no scenario can run (`unrunnable`): then it waits at the plan gate like any ticket. Questions (`needs-answer`) still wait for me. The merge stays mine: the factory ends at a verified, reviewed draft MR.
 - Daytime stages of other tickets are not gated (same as before). `.limit` stays as the backstop.
 
 `usage.tsv` logs each stage's usage before / after, the data for per-stage costs (TODO 22).
@@ -187,7 +188,7 @@ Failures: `triage-failed` / `ai-fix-failed` label. Every run where I became on t
 |---|---|---|
 | `triage` | new, waiting for analysis | sentry-triage, or me on any ticket |
 | `filler` | backlog for spare usage, needs `repo-*`; order = Jira rank (drag in the backlog). Taken in when `headroom` says yes, see Usage pacing | me |
-| `ai-filler` | came in as a filler; counts toward `FILL_MAX_WAITING` until `ai-fix` / `ai-mr` / Done | factory-worker |
+| `ai-filler` | came in as a filler: autopilot plan gate, counts toward `FILL_MAX_WAITING` until merged / Done | factory-worker |
 | `sentry-<SHORTID>` | linked Sentry issue(s), full short id (dedup key) | sentry-triage |
 | `repo-<dir>` | repo under `~/work/cleverfarm/repos` | sentry-triage, deps-triage |
 | `deps` | ticket from a dependabot MR: analysis / impl use their deps sections, worker closes the bot MR after impl | deps-triage |

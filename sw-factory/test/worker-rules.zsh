@@ -159,4 +159,35 @@ ISSUE='{"fields":{"labels":["repo-cf-farm-frontend"],"issuelinks":[]}}'
 check "blocked_by: no blocker → not blocked" "$(blocked_by DEV-9; echo $?)" "1"
 jira() { return 1 }
 check "blocked_by: lookup failed → blocked" "$(blocked_by DEV-9)" "lookup failed"
+
+source <(sed -n '/^USAGE=/,/^usage_now/p' $W)
+USAGE=$T/usage.json N=$(date +%s)
+workhours() { return 0 }
+hr() { echo "$1" >$USAGE; headroom >/dev/null; echo $? }
+check "headroom: under pace" "$(hr "{\"five\":10,\"five_reset\":$((N+3600)),\"seven\":20,\"seven_reset\":$((N+4*86400))}")" 0
+check "headroom: over weekly pace" "$(hr "{\"five\":10,\"five_reset\":$((N+3600)),\"seven\":70,\"seven_reset\":$((N+4*86400))}")" 1
+check "headroom: 5h over day cap" "$(hr "{\"five\":75,\"five_reset\":$((N+3600)),\"seven\":20,\"seven_reset\":$((N+4*86400))}")" 1
+check "headroom: 5h window reset" "$(hr "{\"five\":75,\"five_reset\":$((N-60)),\"seven\":20,\"seven_reset\":$((N+4*86400))}")" 0
+check "headroom: burn before weekly reset" "$(hr "{\"five\":50,\"five_reset\":$((N+3600)),\"seven\":88,\"seven_reset\":$((N+6*3600))}")" 0
+workhours() { return 1 }
+check "headroom: 5h night cap" "$(hr "{\"five\":75,\"five_reset\":$((N+3600)),\"seven\":20,\"seven_reset\":$((N+4*86400))}")" 0
+rm -f $USAGE
+check "headroom: no snapshot" "$(headroom >/dev/null; echo $?)" 1
+
+source <(sed -n '/^autopilot() {/,/^}/p;/^unrunnable() {/,/^}/p' $W)
+HOLDOUT=$T/holdout; mkdir -p $HOLDOUT
+LABELS=() ACTS=()
+has_label() { (( ${LABELS[(Ie)$2]} )) }
+relabel() { ACTS+=("relabel $2>$3") }
+note() { ACTS+=(note) }
+info() { : }
+ap() { ACTS=(); autopilot DEV-9; echo "$? ${ACTS[*]}" }
+check "autopilot: not a filler" "$(ap)" "1 "
+LABELS=(ai-filler)
+check "autopilot: no holdout → waits" "$(ap)" "0 note"
+print -l '## S1: a' 'Given: DATA: missing farm' >$HOLDOUT/DEV-9.md
+check "autopilot: unrunnable → waits" "$(ap)" "0 note"
+print -l '## S1: a' 'Given: x' >$HOLDOUT/DEV-9.md
+check "autopilot: runnable → ai-fix" "$(ap)" "0 relabel >ai-fix note"
+check "autopilot: off switch" "$(FILL_AUTOPILOT=0 ap)" "1 "
 exit $fails

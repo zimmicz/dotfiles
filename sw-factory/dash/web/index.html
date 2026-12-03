@@ -247,6 +247,8 @@ dialog h3{margin:0 0 14px;font-size:19px}
 .nf{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center}
 .nf label{color:var(--fg2);font-size:14px}
 .nf label[for=newX]{align-self:start;padding-top:9px}
+.nf .chk{display:flex;align-items:center;gap:8px;color:var(--fg)}
+.nf .chk input{width:auto}
 .nf input,.nf select,.nf textarea{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line2);border-radius:9px;padding:8px 12px;font:inherit;outline:0}
 .nf textarea{min-height:220px;font:15px/1.55 var(--mono);resize:vertical}
 .nf :focus{border-color:var(--accent)}
@@ -293,7 +295,7 @@ dialog h3{margin:0 0 14px;font-size:19px}
 <dialog id="help"></dialog>
 <dialog id="sys"></dialog>
 <dialog id="pick"><h3 id="pickT"></h3><input id="pickQ" autocomplete="off" placeholder="filter repos"><div id="pickL"></div><p class="foot"><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>enter</kbd> pick · <kbd>esc</kbd> cancel</p></dialog>
-<dialog id="new"><h3>New ticket for the factory</h3><div class="nf"><label for="newT">title</label><input id="newT" autocomplete="off" placeholder="Česky, např. Migrace can-frontend z npm na pnpm"><label for="newR">repo</label><select id="newR"></select><label for="newY">type</label><select id="newY"><option>Technical</option><option>Task</option><option>Bug</option></select><label for="newE">epic</label><input id="newE" autocomplete="off" placeholder="DEV-1234, optional"><label for="newX">description</label><textarea id="newX" placeholder="Co a proč, česky…"></textarea></div><div id="newThumbs"></div><p class="foot"><kbd>tab</kbd> next field · <kbd>Ctrl</kbd>+<kbd>V</kbd> paste image · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> create · <kbd>esc</kbd> cancel, draft kept</p></dialog>
+<dialog id="new"><h3>New ticket for the factory</h3><div class="nf"><label for="newT">title</label><input id="newT" autocomplete="off" placeholder="Česky, např. Migrace can-frontend z npm na pnpm"><label for="newR">repo</label><select id="newR"></select><label for="newY">type</label><select id="newY"><option>Technical</option><option>Task</option><option>Bug</option></select><label for="newF">filler</label><label class="chk"><input type="checkbox" id="newF"> spare usage, autopilot to draft MR (label filler, not triage)</label><label for="newE">epic</label><input id="newE" autocomplete="off" placeholder="DEV-1234, optional"><label for="newX">description</label><textarea id="newX" placeholder="Co a proč, česky…"></textarea></div><div id="newThumbs"></div><p class="foot"><kbd>tab</kbd> next field · <kbd>Ctrl</kbd>+<kbd>V</kbd> paste image · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> create · <kbd>esc</kbd> cancel, draft kept</p></dialog>
 <dialog id="ask"><h3>Ask the factory</h3><input id="askQ" autocomplete="off" placeholder="What's the state of the npm to pnpm migration?"><div id="askA" class="md"></div><p class="foot"><kbd>enter</kbd> ask · click a ticket key to open it · <kbd>esc</kbd> close · read-only, changes nothing</p></dialog>
 <dialog id="reply"><h3 id="replyT"></h3><textarea id="replyX" placeholder="Write the reply…"></textarea><div id="thumbs"></div><p class="foot"><kbd>Ctrl</kbd>+<kbd>V</kbd> paste image · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> send · <kbd>esc</kbd> cancel</p></dialog>
 <script>
@@ -304,7 +306,7 @@ const COLC = {todo: 'magenta', analysis: 'cyan', 'plan gate': 'yellow', implemen
 const STAGEC = {analyze: 'cyan', implement: 'blue', 'verify-ui': 'orange', 'verify-api': 'orange', verify: 'orange', review: 'magenta', conflict: 'red'}
 const HELP = [
   ['Navigate', [['j k ↑ ↓', 'move'], ['g G', 'top / bottom'], ['tab', 'next tab (shift: previous)'], ['^u ^d', 'scroll pane'], ['z', 'show other logs'], ['Z', 'zoom pane'], ['/', 'search any ticket, enter looks it up in Jira'], ['1 2 3 B S', 'overview / ui fix / backlog / board / stats'], ['j k enter J M r', 'ui fix: move / open / Jira / MR / reload'], ['j k enter J r', 'backlog: move / open / Jira / reload']]],
-  ['Factory  (asks to confirm)', [['a', 'approve plan → ai-fix'], ['R', 'reply in Jira, no confirm (Ctrl+V pastes image)'], ['t', 'retry failed stage'], ['w', 'run worker now'], ['f', 'feed todo to factory'], ['n', 'new ticket → factory (triage + repo)'], ['b', 'agent fixes MR conflict'], ['s', 'skip merge gate'], ['Q', 'quiz me → ai-quizzed'], ['A', 'accept holdout proposal → re-verify'], ['X', 'reject holdout proposal']]],
+  ['Factory  (asks to confirm)', [['a', 'approve plan → ai-fix'], ['R', 'reply in Jira, no confirm (Ctrl+V pastes image)'], ['t', 'retry failed stage'], ['w', 'run worker now'], ['f', 'feed todo to factory'], ['F', 'queue as filler (spare usage, autopilot; also in view 3)'], ['n', 'new ticket → factory (triage + repo)'], ['b', 'agent fixes MR conflict'], ['s', 'skip merge gate'], ['Q', 'quiz me → ai-quizzed'], ['A', 'accept holdout proposal → re-verify'], ['X', 'reject holdout proposal']]],
   ['Open', [['enter o', 'MR, else Jira'], ['J', 'Jira'], ['m', 'MR'], ['y', 'copy tab text'], ['l', 'load full log'], ['e', 'edit plan / holdout, proposal first (vim in tmux)'], ['c', 'resume session (tmux)']]],
   ['Dyn-env  (R, comment starts with env:)', [['env: new', 'env: nové prostředí, agroevidence z DEV-3809, FE DEV-3785 → creates dev-<key> (~20 min), tags looked up in the MRs, destroyed when the ticket is Done'], ['env: clone', 'env: naklonuj dev-3657-pasture → same services in a new env, fresh data'], ['env: use', 'env: použij dev-3657-pasture → verify there, FE swapped to the ticket branch (same as label env-<name>)'], ['env: update', 'env: nasaď agroevidence z DEV-3830 → redeploy, verify runs again'], ['env: cancel', 'env: zruš to → destroy, only an env the factory created'], ['answers', 'factory replies in Jira: the exact command, pipeline, then the URL; unclear request = a question, nothing started'], ['env chip', 'header chip opens the preview; env gone → verify falls back to Amplify']]],
   ['Other', [['q', 'ask the factory a question (read-only)'], ['r', 'refresh Jira'], ['i', 'factory status (Jira, timer, units)'], ['?', 'this help'], ['esc', 'close dialog / clear search']]],
@@ -373,6 +375,7 @@ function render() {
     running && `<span class="pill run"><b>${running}</b> running</span>`,
     `<span class="pill"><b>${live.length}</b> tickets</span>`,
     `<span class="pill"><b>$${live.reduce((a, r) => a + r.Cost, 0).toFixed(2)}</b></span>`,
+    S.Usage && `<span class="pill stat ${/ full/.test(S.Usage) ? 'warn' : ''}" title="${esc('usage headroom (headroom.status)\n' + S.Usage)}">${esc(S.Usage.replace(/^.*?usage /, '').split(',')[0])}</span>`,
     S.Svc === 'failed' && '<span class="pill bad">dispatcher failed</span>',
     S.JiraErr ? `<span class="pill bad">jira: ${esc(S.JiraErr)}</span>` : S.JiraAge > 180 && `<span class="pill warn">jira ${S.JiraAge / 60 | 0}m old</span>`,
   ].filter(Boolean).join('')
@@ -520,7 +523,7 @@ async function act(action, extra = {}, dry = true) {
   if (d.Err) return say(d.Err, true)
   if (d.Ask) {
     pending = () => act(action, extra, false)
-    $('confirmK').textContent = action === 'new' ? 'NEW TICKET' : `${action.toUpperCase()} · ${cur}`
+    $('confirmK').textContent = action === 'new' ? 'NEW TICKET' : `${action.toUpperCase()} · ${extra.Key || cur}`
     $('confirmQ').textContent = d.Ask
     $('confirm').showModal(); $('yes').focus()
     return say('')
@@ -553,10 +556,11 @@ function showHelp() {
   $('help').showModal()
 }
 
-function openPick() {
-  if (!sel().Todo) return say('f feeds a TODO ticket', true)
-  pick = {q: '', cur: Math.max(S.Repos.indexOf('cf-farm-frontend'), 0)}
-  $('pickT').textContent = `Feed ${cur} — which repo?`
+function openPick(mode = 'feed', key = cur) {
+  if (mode === 'feed' && !sel().Todo) return say('f feeds a TODO ticket', true)
+  if (!key) return say('no ticket selected', true)
+  pick = {q: '', cur: Math.max(S.Repos.indexOf('cf-farm-frontend'), 0), mode, key}
+  $('pickT').textContent = `${mode === 'fill' ? 'Filler' : 'Feed'} ${key} — which repo?`
   $('pickQ').value = ''
   drawPick(); $('pick').showModal(); $('pickQ').focus()
 }
@@ -570,7 +574,7 @@ $('pickQ').oninput = e => { pick.q = e.target.value; pick.cur = 0; drawPick() }
 $('pickQ').onkeydown = e => {
   if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) { pick.cur++; drawPick(); e.preventDefault() }
   else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) { pick.cur--; drawPick(); e.preventDefault() }
-  else if (e.key === 'Enter') { const p = picks()[pick.cur]; $('pick').close(); if (p) act('feed', {Repo: p}); e.preventDefault(); e.stopPropagation() }
+  else if (e.key === 'Enter') { const p = picks()[pick.cur]; $('pick').close(); if (p) act(pick.mode, {Repo: p, Key: pick.key}); e.preventDefault(); e.stopPropagation() }
 }
 
 function openReply() {
@@ -625,13 +629,14 @@ function openNew() {
 function clearNew() {
   newImages = {}; $('newThumbs').innerHTML = ''
   for (const id of ['newT', 'newE', 'newX']) $(id).value = ''
+  $('newF').checked = false
   $('newY').value = 'Technical'
 }
 $('newX').onpaste = e => pasteImg(e, $('newX'), $('newThumbs'), newImages)
 $('new').onkeydown = e => {
   if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
   const text = $('newX').value
-  $('new').close(); act('new', {Title: $('newT').value, Repo: $('newR').value, Type: $('newY').value, Epic: $('newE').value, Text: text, Images: usedImgs(text, newImages)})
+  $('new').close(); act('new', {Title: $('newT').value, Repo: $('newR').value, Type: $('newY').value, Epic: $('newE').value, Filler: $('newF').checked, Text: text, Images: usedImgs(text, newImages)})
   e.preventDefault(); e.stopPropagation()
 }
 
@@ -679,7 +684,7 @@ document.onkeydown = e => {
   if (e.target === $('q') || e.metaKey || e.altKey) return
   const r = sel(), k = (e.ctrlKey ? '^' : '') + e.key, body = $('body')
   if (view === 'nosprint') {
-    const d = {j: 1, ArrowDown: 1, k: -1, ArrowUp: -1}[k], it = ns[nsi], nk = {Enter: () => it && lookup(it.Key), o: () => it && lookup(it.Key), J: () => it && openURL('https://cleverfarm.atlassian.net/browse/' + it.Key, 'ticket'), r: () => renderNoSprint(true)}[k]
+    const d = {j: 1, ArrowDown: 1, k: -1, ArrowUp: -1}[k], it = ns[nsi], nk = {Enter: () => it && lookup(it.Key), o: () => it && lookup(it.Key), J: () => it && openURL('https://cleverfarm.atlassian.net/browse/' + it.Key, 'ticket'), F: () => it && openPick('fill', it.Key), r: () => renderNoSprint(true)}[k]
     if (d) { nsi = Math.min(Math.max(nsi + d, 0), ns.length - 1); renderNoSprint(); e.preventDefault(); return }
     if (nk) { nk(); e.preventDefault(); return }
   }
@@ -699,7 +704,7 @@ document.onkeydown = e => {
     Enter: openMain, o: openMain, J: () => openURL(r.JiraURL, 'jira ticket'), m: () => openURL(r.MR, 'MR'),
     r: () => { say('refreshing jira'); act('refresh') }, y: () => navigator.clipboard.writeText(src).then(() => say(S.Tabs[tab] + ' copied')),
     l: () => { tab = 0; render(); bodyKey = ''; loadBody(true) }, e: () => act('edit', {Tab: S.Tabs[tab]}), c: () => act('resume'),
-    a: () => act('approve'), t: () => act('retry'), R: openReply, b: () => act('rebase'), s: () => act('skipgate'), f: openPick, n: openNew, q: openAsk, Q: () => act('quiz'), w: () => act('worker'),
+    a: () => act('approve'), t: () => act('retry'), R: openReply, b: () => act('rebase'), s: () => act('skipgate'), f: () => openPick(), F: () => openPick('fill'), n: openNew, q: openAsk, Q: () => act('quiz'), w: () => act('worker'),
     A: () => act('holdoutAccept'), X: () => act('holdoutReject'),
   }
   if (keys[k]) { keys[k](); e.preventDefault() }

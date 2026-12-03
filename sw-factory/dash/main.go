@@ -188,8 +188,8 @@ func repos() []string {
 	return out
 }
 
-func feed(key, repo string) error {
-	ops := []map[string]string{{"add": "triage"}, {"add": "repo-" + repo}}
+func feed(key, repo, label string) error {
+	ops := []map[string]string{{"add": label}, {"add": "repo-" + repo}}
 	return jiraReq("PUT", "/rest/api/2/issue/"+key, map[string]any{"update": map[string]any{"labels": ops}}, nil)
 }
 
