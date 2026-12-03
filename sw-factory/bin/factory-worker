@@ -75,6 +75,7 @@ limit_bail() {
 }
 
 USAGE=${CLAUDE_USAGE_FILE:-$HOME/.local/state/claude-usage.json}
+SPARE=${SPARE_FILE:-$LOG_DIR/spare.json}
 
 workhours() { local H=$(date +%H); (( $(date +%u) <= 5 && 10#$H >= 6 && 10#$H <= 18 )) }
 
@@ -1522,6 +1523,48 @@ stage_deps() {
   ${SELF:h}/deps-triage | tee $LOG_DIR/deps.status
 }
 
+stage_pet() {
+  local LOG=$LOG_DIR/pet.log DIR PROMPT WT BASE B F
+  DIR=$(jq -r '.Active // empty' $SPARE 2>/dev/null)
+  PROMPT=$(jq -r --arg d "$DIR" '.Projects[]? | select(.Dir == $d) | .Prompt // empty' $SPARE 2>/dev/null)
+  echo "=== pet $DIR $(date -Iseconds)" >>$LOG
+  [[ -n $DIR && -d $DIR/.git ]] || { echo "  no project" >>$LOG; return 1 }
+  [[ -n ${PROMPT//[[:space:]]/} ]] || { echo "  no directions for $DIR" >>$LOG; return 1 }
+  BASE=$(git -C $DIR branch --show-current)
+  [[ $BASE == spare ]] && BASE=""
+  [[ -n $BASE ]] || for B in main master; do git -C $DIR rev-parse -q --verify refs/heads/$B >/dev/null && { BASE=$B; break }; done
+  [[ -n $BASE ]] || { echo "  no base branch in $DIR" >>$LOG; return 1 }
+  WT=$LOG_DIR/pet/${${DIR:t}//[^A-Za-z0-9_.-]/-}
+  if [[ ! -d $WT ]]; then
+    mkdir -p ${WT:h}
+    git -C $DIR worktree prune
+    if git -C $DIR rev-parse -q --verify refs/heads/spare >/dev/null; then
+      git -C $DIR worktree add -q $WT spare >>$LOG 2>&1
+    else
+      git -C $DIR worktree add -q -b spare $WT $BASE >>$LOG 2>&1
+    fi || { echo "  worktree add failed" >>$LOG; return 1 }
+  fi
+  if [[ -z "$(git -C $WT status --porcelain)" ]] && ! git -C $WT merge -q --no-edit $BASE >>$LOG 2>&1; then
+    git -C $WT merge --abort 2>/dev/null
+    echo "  merge $BASE into spare: conflict, skipped" >>$LOG
+  fi
+  for F in CLAUDE.local.md .env; do
+    [[ -f $DIR/$F && ! -e $WT/$F ]] && git -C $DIR check-ignore -q $F && cp $DIR/$F $WT/$F
+  done
+  local FRAME="No human present, never ask. You work on the author's pet project in the git worktree $WT, branch \`spare\` (a rolling branch the author reviews and merges into $BASE). The author's own copy is $DIR: read the direction files there (live version, may hold uncommitted edits), never edit or commit anything in it.
+
+Directions from the author:
+$PROMPT
+
+Rules: do ONE step that moves the project forward per the directions, to a clean point, then stop. Commit it on \`spare\` (conventional commits). Never push, never switch or create branches. Record every decision you made for the author, with what the author should check, where the directions say; if they say nothing, in DECISIONS.md. The worktree may hold uncommitted work of an interrupted run: finish it or discard it first."
+  wm_window $WT $LOG
+  (cd $WT && claude -p "$FRAME" --settings "$HEADLESS_SETTINGS" --add-dir $DIR --permission-mode auto --max-turns ${PET_MAX_TURNS:-200} \
+    --disallowedTools "Bash(git push:*) Bash(git checkout:*) Bash(git switch:*) Bash(git branch:*) Bash(git reset --hard:*) Edit(/$DIR/**) Write(/$DIR/**)" \
+    --output-format stream-json --verbose </dev/null 2>>$LOG | stream >>$LOG)
+  limit_bail pet
+  echo "  spare: $(git -C $WT log -1 --format='%h %s'), $(git -C $WT rev-list --count $BASE..spare) ahead of $BASE" >>$LOG
+}
+
 mem_mb() { awk -v k="$1:" '$1 == k { print int($2 / 1024) }' /proc/meminfo }
 swap_mb() { echo $(( $(mem_mb SwapTotal) - $(mem_mb SwapFree) )) }
 
@@ -1577,8 +1620,8 @@ zmodload zsh/datetime
 T0=$EPOCHREALTIME GLMODE=-
 
 stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; cifix) echo mr ;; new|reply) echo triage ;; esac }
-stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; cifix) echo 60min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
-stage_mem() { case $1 in impl|rfix) echo 7G ;; mr|cifix) echo 6G ;; new|reply|verify|conflict) echo 5G ;; review) echo 4G ;; *) echo 3G ;; esac }
+stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env|pet) echo 110min ;; cifix) echo 60min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
+stage_mem() { case $1 in impl|rfix) echo 7G ;; mr|cifix|pet) echo 6G ;; new|reply|verify|conflict) echo 5G ;; review) echo 4G ;; *) echo 3G ;; esac }
 
 RUNNING=(${(f)"$(systemctl --user list-units 'sw-factory-*' --state=active,activating,deactivating --plain --no-legend | awk '{print $1}')"})
 TAKEN=() SPAWNED=0
@@ -1646,7 +1689,7 @@ dispatch() {
   done
 }
 
-NEW="" IMPL="" REPLIES="" MR_REPLIES="" VERIFY="" DONE="" CONFLICT="" REVIEW="" RFIX="" CIFIX="" DEPS="" ENVQ=""
+NEW="" IMPL="" REPLIES="" MR_REPLIES="" VERIFY="" DONE="" CONFLICT="" REVIEW="" RFIX="" CIFIX="" DEPS="" ENVQ="" PET="" LANE=filler
 if [[ -n "${1:-}" && "${2:-}" == --env ]]; then
   ENVQ=$(search "key = ${1:u}" 1 | jq -r --arg m "$AI_MARK" "$HUMAN_JQ"' .issues[] | ((.fields.comment.comments // []) | map(select(envcmd)) | last) as $c | select($c != null) | "env-\(.key) \(.key) \($c.id)"')
 elif [[ -n "${1:-}" ]]; then
@@ -1688,7 +1731,9 @@ else
         echo "$K $R"
       fi
     done | head -$MAX)
-  if [[ -z "$NEW" && $HR_OK == 0 ]]; then
+  LANE=$(jq -r '.Lane // "filler"' $SPARE 2>/dev/null)
+  [[ $LANE == (filler|pet|off) ]] || LANE=filler
+  if [[ -z "$NEW" && $HR_OK == 0 && $LANE == filler ]]; then
     FILL_MAX=${FILL_MAX_WAITING:-3}
     FW=$(search "project = DEV AND labels = ai-filler AND statusCategory != Done AND status not in ($SHIPPED_ST)" $FILL_MAX | jq '.issues | length')
     if (( FW >= FILL_MAX )); then
@@ -1705,6 +1750,11 @@ else
         HR+=", filler: relabel $FK failed"
       fi
     fi
+  fi
+  [[ $LANE != filler ]] && HR+=", spare $LANE"
+  if [[ $LANE == pet && $HR_OK == 0 ]]; then
+    PD=$(jq -r '.Active // empty' $SPARE 2>/dev/null)
+    if [[ -n $PD && -d $PD/.git ]]; then PET=pet; else HR+=" (no project)"; fi
   fi
   REPLY_LABELS=triaged GRILL_HOLD=""
   [[ -n "${GRILL:-}" ]] && REPLY_LABELS="triaged, needs-answer" GRILL_HOLD=" AND labels not in (needs-answer)"
@@ -1777,6 +1827,7 @@ WORK=$(
   emit new "$NEW"
   emit done "$DONE"
   emit deps "$DEPS"
+  emit pet "$PET"
   if [[ -z "${1:-}" ]] && workhours && [[ "$(cat $LOG_DIR/sentry-today 2>/dev/null)" != "$(date +%F)" ]] && (( ! ${#LASTFAIL} )); then
     echo "sentry sentry"
   fi
@@ -1787,7 +1838,7 @@ if [[ -z "${1:-}" ]]; then
   if ! workhours && (( HR_OK )); then
     WORK=$(grep '^done ' <<<$WORK)
     echo "off-hours, $HR: LLM stages held"
-  elif (( HR_OK )); then
+  elif (( HR_OK )) || [[ $LANE != filler ]]; then
     FK=$(search 'project = DEV AND labels = ai-filler AND statusCategory != Done' 20 | jq -r '[.issues[].key] | join(" ")')
     if [[ -n $FK ]]; then
       WORK=$(hold_fillers "$FK" <<<$WORK)

@@ -198,6 +198,7 @@ th.num{font:700 12px var(--sans)}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-top:16px;overflow:auto}
 .box h2{font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--fg2);margin:0 0 14px;border:0;padding:0}
 .box table{width:100%}
+#spare .spl{display:flex;gap:18px;margin:8px 0 4px}#spare .spp{display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center;margin:10px 0;padding:10px;border:1px solid var(--line2);border-radius:6px}#spare .spp.on{border-color:#4da6ff}#spare .spd{font:inherit;padding:4px 6px}#spare .spt{grid-column:1/-1;font:inherit;min-height:6em;padding:6px;resize:vertical}#spare .spp p{grid-column:1/-1;margin:0}#spare pre{white-space:pre-wrap;max-height:40vh;overflow:auto;margin:0}#spare h2 button{margin-left:10px}
 #nav button,#nosprint td:nth-child(-n+3),#uifix td:nth-child(-n+7){white-space:nowrap}#nosprint tr[data-k],#uifix tr[data-k]{cursor:pointer}#nosprint tr.cur td,#uifix tr.cur td{background:#4da6ff24}
 .bars{display:flex;align-items:flex-end;gap:4px;height:170px;border-bottom:2px solid var(--line2);padding-top:6px}
 .bars div{flex:1;background:linear-gradient(180deg,var(--cyan),var(--blue));min-height:2px;border-radius:4px 4px 0 0}
@@ -269,6 +270,7 @@ dialog h3{margin:0 0 14px;font-size:19px}
     <button data-v="overview">Overview <kbd>1</kbd></button>
     <button data-v="uifix">UI fix <kbd>2</kbd></button>
     <button data-v="nosprint">Backlog <kbd>3</kbd></button>
+    <button data-v="spare">Spare <kbd>4</kbd></button>
     <button data-v="board">Board <kbd>B</kbd></button>
     <button data-v="stats">Stats <kbd>S</kbd></button>
   </div>
@@ -286,6 +288,7 @@ dialog h3{margin:0 0 14px;font-size:19px}
 <main id="stats" class="stats" hidden></main>
 <main id="nosprint" class="stats" hidden></main>
 <main id="uifix" class="stats" hidden></main>
+<main id="spare" class="stats" hidden></main>
 <footer>
   <span class="hints"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>tab</kbd> tabs</span><span><kbd>a</kbd> approve</span><span><kbd>R</kbd> reply</span><span><kbd>t</kbd> retry</span><span><kbd>o</kbd> open</span><span><kbd>?</kbd> all keys</span></span>
   <span id="status"></span>
@@ -350,7 +353,7 @@ async function poll() {
     boot = false
     const p = new URLSearchParams(location.hash.slice(1)), k = p.get('key')
     tab = Math.max(S.Tabs.indexOf(p.get('tab')), 0)
-    if (['board', 'stats', 'nosprint', 'uifix'].includes(p.get('view'))) view = p.get('view')
+    if (['board', 'stats', 'nosprint', 'uifix', 'spare'].includes(p.get('view'))) view = p.get('view')
     if (k && all().some(r => r.Key === k)) cur = k
     else if (k) lookup(k, true)
     if (view === 'stats') renderStats()
@@ -361,6 +364,7 @@ async function poll() {
   if ($('sys').open) showSys()
   render()
   if (view === 'overview' && (bodyKey !== cur + tab || (S.Tabs[tab] === 'log' && sel().Running))) loadBody()
+  if (view === 'spare') renderSpare(true)
 }
 
 function render() {
@@ -408,7 +412,7 @@ function render() {
   $('next').innerHTML = r.Key && r.Next ? `${ball(r)}<span>${esc(r.Next)}</span>` : ''
   $('tabs').innerHTML = S.Tabs.map((t, i) => `<span class="${i === tab ? 'on' : ''}" data-t="${i}">${t}</span>`).join('')
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === view))
-  for (const v of ['overview', 'uifix', 'nosprint', 'board', 'stats']) $(v).hidden = v !== view
+  for (const v of ['overview', 'uifix', 'nosprint', 'spare', 'board', 'stats']) $(v).hidden = v !== view
   history.replaceState(null, '', '#' + new URLSearchParams({view, key: cur, tab: S.Tabs[tab]}))
   if (view === 'board') renderBoard()
 }
@@ -508,6 +512,46 @@ async function renderUIFix(fetchIt) {
   const c = el.querySelector('tr.cur'); if (c) c.scrollIntoView({block: 'nearest'})
 }
 
+let sp = null
+function spStatus() {
+  if (!sp) return ''
+  const p = (sp.Projects || []).find(p => p.Dir === sp.Active)
+  return `<p><b>lane ${esc(sp.Lane)}</b> · ${esc(sp.Headroom || 'no headroom status yet')}</p><p class="${sp.Running ? 'c32' : 'dim'}">${sp.Running ? `pet run going since ${esc(sp.Since)} · ${esc(p ? p.Dir : '')}` : 'no pet run going'}</p>`
+}
+async function renderSpare(fetchIt, force) {
+  const el = $('spare')
+  if (fetchIt || !sp) {
+    const r = await fetch('/api/spare').catch(() => null)
+    if (!r || !r.ok) { el.innerHTML = `<p class="c31">${esc(r ? await r.text() : 'server unreachable')}</p>`; return }
+    sp = await r.json()
+  }
+  if (!force && $('spSt') && el.contains(document.activeElement)) { $('spSt').innerHTML = spStatus(); return }
+  const row = p => `<div class="spp${sp.Active === p.Dir && p.Dir ? ' on' : ''}"><input type="radio" name="spa" title="run this project in lane pet" ${sp.Active === p.Dir && p.Dir ? 'checked' : ''}><input class="spd" value="${esc(p.Dir)}" placeholder="~/dev/project" autocomplete="off"><button class="spx" title="remove from the list (repo and spare branch stay)">del</button><textarea class="spt" placeholder="Where the directions are and how to work, e.g. Direction: docs/rozhodnuti.md + top of docs/fronta.md. Log decisions to docs/postup.md.">${esc(p.Prompt)}</textarea><p class="dim">${!p.Dir ? 'new, type the folder' : !p.Exists ? 'not a git repo' : p.Last ? `spare: <b>${p.Ahead}</b> ahead of ${esc(p.Base)} · ${esc(p.Last)}` : 'no spare branch yet, the first run creates it'}</p></div>`
+  el.innerHTML = `<div class="box"><h2>Spare usage</h2><div id="spSt">${spStatus()}</div><div class="spl">${['filler', 'pet', 'off'].map(l => `<label><input type="radio" name="spl" value="${l}" ${sp.Lane === l ? 'checked' : ''}> ${l}</label>`).join('')}</div><p class="dim">filler = Jira filler tickets · pet = the checked project below, filler fully off · off = nothing on spare usage</p>
+<h2>Projects<button id="spAdd">+ add</button></h2>${(sp.Projects || []).map(row).join('') || '<p class="dim">none yet</p>'}</div>
+<div class="box"><h2>pet.log</h2><pre>${esc((sp.Log || []).join('\n')) || '<span class="dim">no run yet</span>'}</pre></div>`
+  const pre = el.querySelector('pre'); if (pre) pre.scrollTop = pre.scrollHeight
+}
+function spCollect() {
+  const rows = [...document.querySelectorAll('#spare .spp')].filter(d => d.querySelector('.spd').value.trim())
+  const act = rows.find(d => d.querySelector('input[name=spa]').checked)
+  return {Lane: (document.querySelector('#spare input[name=spl]:checked') || {}).value || 'filler', Active: act ? act.querySelector('.spd').value : '', Projects: rows.map(d => ({Dir: d.querySelector('.spd').value, Prompt: d.querySelector('.spt').value}))}
+}
+async function spSave(force) {
+  const r = await fetch('/api/spare', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(spCollect())}).catch(() => null)
+  if (!r || !r.ok) { say(r ? await r.text() : 'server unreachable', true); return renderSpare(true, true) }
+  sp = await r.json(); say('spare saved')
+  renderSpare(false, force)
+}
+$('spare').addEventListener('change', e => {
+  const t = e.target
+  if (t.name === 'spl' || t.name === 'spa') spSave(true)
+  else if (t.matches('.spd, .spt')) spSave(false)
+})
+$('spare').addEventListener('click', e => {
+  if (e.target.id === 'spAdd') { sp.Projects = [...(sp.Projects || []), {Dir: '', Prompt: ''}]; renderSpare(false, true); const d = [...document.querySelectorAll('#spare .spd')].pop(); if (d) d.focus() }
+  else if (e.target.matches('.spx')) { e.target.closest('.spp').remove(); spSave(true) }
+})
 function go(v) { view = v; render(); if (v === 'stats') renderStats(); if (v === 'nosprint') renderNoSprint(true); if (v === 'uifix') renderUIFix(true); if (v === 'overview') loadBody() }
 function select(k) { if (k === cur) return; cur = k; render(); if (view === 'overview') loadBody() }
 function move(d) { const rs = visible(), i = rs.findIndex(r => r.Key === cur); const n = rs[Math.min(Math.max(i + d, 0), rs.length - 1)]; if (n) select(n.Key) }
@@ -686,6 +730,7 @@ document.onkeydown = e => {
     return
   }
   if (e.target === $('q') || e.metaKey || e.altKey) return
+  if (e.target.matches && e.target.matches('#spare textarea, #spare input:not([type=radio])')) return
   const r = sel(), k = (e.ctrlKey ? '^' : '') + e.key, body = $('body')
   if (view === 'nosprint') {
     const d = {j: 1, ArrowDown: 1, k: -1, ArrowUp: -1}[k], it = ns[nsi], nk = {Enter: () => it && lookup(it.Key), o: () => it && lookup(it.Key), J: () => it && openURL('https://cleverfarm.atlassian.net/browse/' + it.Key, 'ticket'), F: () => it && openPick('fill', it.Key), r: () => renderNoSprint(true)}[k]
@@ -697,10 +742,10 @@ document.onkeydown = e => {
     if (d) { ufi = Math.min(Math.max(ufi + d, 0), uf.length - 1); renderUIFix(); e.preventDefault(); return }
     if (nk) { nk(); e.preventDefault(); return }
   }
-  if (['uifix', 'nosprint', 'stats'].includes(view) && !(k.length === 1 && '?i/123BSZr'.includes(k))) return
+  if (['uifix', 'nosprint', 'stats', 'spare'].includes(view) && !(k.length === 1 && '?i/1234BSZr'.includes(k))) return
   const openMain = () => r.MR ? openURL(r.MR, 'MR') : openURL(r.JiraURL, 'jira ticket')
   const keys = {
-    '?': showHelp, i: showSys, '/':() => { $('q').focus(); $('q').select() }, '1': () => go('overview'), '2': () => go(view === 'uifix' ? 'overview' : 'uifix'), '3': () => go(view === 'nosprint' ? 'overview' : 'nosprint'), B: () => go(view === 'board' ? 'overview' : 'board'), S: () => go(view === 'stats' ? 'overview' : 'stats'),
+    '?': showHelp, i: showSys, '/':() => { $('q').focus(); $('q').select() }, '1': () => go('overview'), '2': () => go(view === 'uifix' ? 'overview' : 'uifix'), '3': () => go(view === 'nosprint' ? 'overview' : 'nosprint'), '4': () => go(view === 'spare' ? 'overview' : 'spare'), B: () => go(view === 'board' ? 'overview' : 'board'), S: () => go(view === 'stats' ? 'overview' : 'stats'),
     Z: () => document.body.classList.toggle('zoom'), z: () => { showOther = !showOther; render() },
     j: () => move(1), ArrowDown: () => move(1), k: () => move(-1), ArrowUp: () => move(-1), g: () => move(-1e6), Home: () => move(-1e6), G: () => move(1e6), End: () => move(1e6),
     Tab: () => { tab = (tab + (e.shiftKey ? S.Tabs.length - 1 : 1)) % S.Tabs.length; render(); loadBody() },

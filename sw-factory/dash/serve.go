@@ -1386,6 +1386,31 @@ func (s *server) handler() http.Handler {
 		}
 		writeJSON(w, map[string]string{"HTML": mdHTML(askKeyRe.ReplaceAllString(ans, "[$0](#k=$0)"))})
 	})
+	mux.HandleFunc("GET /api/spare", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, spareState())
+	})
+	mux.HandleFunc("POST /api/spare", func(w http.ResponseWriter, r *http.Request) {
+		var c spareCfg
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&c); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := validSpare(&c); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		spareMu.Lock()
+		err := saveSpare(c)
+		spareMu.Unlock()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if c.Lane == "pet" {
+			exec.Command("systemctl", "--user", "start", "--no-block", "sw-factory.service").Run()
+		}
+		writeJSON(w, spareState())
+	})
 	mux.HandleFunc("POST /api/open", func(w http.ResponseWriter, r *http.Request) {
 		var a struct{ URL string }
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&a)

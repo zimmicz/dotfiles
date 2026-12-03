@@ -110,3 +110,8 @@ Open follow-ups. Items 1–3 come from the review-conventions change (live since
 
 25. Worker-created follow-up tickets (2026-12-03, rollback tag `sw-factory-pre-followup-2026-12-03`, README Guardrails "Implement"). Tested: `zsh -n`, `followups DEV-3906` for real → DEV-4072 (Technical, parent DEV-3910, CleverFarm, FE, Relates DEV-3906) + comment; dedup re-run and invalid file with a `jira` stub. Not run: a full impl run that writes the file itself.
    - First impl run whose PLAN.md has a follow-up: log has `info: follow-up created`, agent made no `jira POST /rest/api/*/issue`.
+
+26. Spare lane + pet stage (2026-12-03, rollback tag `sw-factory-pre-spare-2026-12-03`, README "Usage pacing"). Tested: `zsh -n`, `go vet` + build, `TRIAGE_DRY=1` tick with lane `pet`. Not run for real: a pet run.
+   - First pet run: `pet.log` shows worktree created from `product-v1`, a commit on `spare`, decisions in `docs/postup.md`; `git -C ~/dev/fog-of-war log product-v1..spare`.
+   - `--permission-mode auto` headless: check `pet.log` for denied tools that stalled the step; widen the deny list or switch to `--allowedTools` if needed.
+   - First Thu 08:00 reset with lane `pet`: 7d % vs the 90–95 % target, same as item 22.
