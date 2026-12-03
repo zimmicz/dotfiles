@@ -97,3 +97,7 @@ Open follow-ups. Items 1–3 come from the review-conventions change (live since
    - After about 2 weeks of `usage.tsv`: median 5h / 7d % per stage type → `headroom` checks "room for one more <stage>" instead of fixed caps. Parallel stages share one account, so a delta = upper bound; use runs alone in their window.
    - Factory-stats / Monday "Factory yield": add weekly % used at reset + filler tickets taken / merged.
    - Dash: show `headroom.status` line.
+23. Vitest workers + MemoryHigh per stage + `swfactory.slice` + triage without repo `.mcp.json` (2026-12-03, commits `3fc5b0b` + `00faf68`, tags `sw-factory-pre-vitest-memslice-2026-12-03` / `sw-factory-pre-triage-mcpjson-2026-12-03`, README Rollback). Calendar 2026-12-10:
+   - First triage after 2026-12-03 08:40: `ps` shows no `run-test-mcp-server`; its log still has `mcp__playwright__*` + Sentry calls.
+   - 2026-12-10: `factory-compare 2026-12-03T08:38:28+01:00`. Better: new / reply `memory.peak` −~250 MB, verify / review / deps under 5G / 4G / 3G, `lowest MemAvailable` up, `stages ending with swap in use` down, PSI stalled rows down, mr / impl `CPU s per run` down.
+   - Not worse: `git commit wall s` ≤ ~2× (else `FACTORY_VITEST_WORKERS=3`–4 in `~/.config/sw-factory.env`), `% of wall time stalled on CPU` (else raise the stage's `stage_mem`), `*-failed` and timeouts.
