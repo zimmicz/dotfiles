@@ -130,12 +130,12 @@ func TestOrder(t *testing.T) {
 		{key: "T-3", stage: "plan gate", jira: true, seen: t0},
 	}
 	order(rs, t0.Add(2*time.Minute))
-	if got := keys(rs); got != "T-3 T-2 T-1" {
+	if got := keys(rs); got != "T-2 T-1 T-3" {
 		t.Fatalf("first order %q", got)
 	}
 	rs[2].seen = t0.Add(30 * time.Minute)
 	order(rs, t0.Add(30*time.Minute))
-	if got := keys(rs); got != "T-3 T-2 T-1" {
+	if got := keys(rs); got != "T-2 T-1 T-3" {
 		t.Errorf("log write reordered: %q", got)
 	}
 	for i := range rs {
@@ -144,7 +144,7 @@ func TestOrder(t *testing.T) {
 		}
 	}
 	order(rs, t0.Add(40*time.Minute))
-	if got := keys(rs); got != "T-1 T-3 T-2" {
+	if got := keys(rs); got != "T-2 T-1 T-3" {
 		t.Errorf("group change: %q", got)
 	}
 }

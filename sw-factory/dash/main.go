@@ -141,9 +141,9 @@ var stageStyle = map[string]struct{ icon, color string }{
 
 const (
 	gRunning = iota
+	gFlight
 	gNeeds
 	gTodo
-	gFlight
 	gParked
 	gOther
 )

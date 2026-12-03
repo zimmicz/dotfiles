@@ -301,7 +301,7 @@ dialog h3{margin:0 0 14px;font-size:19px}
 <script>
 const $ = id => document.getElementById(id)
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]))
-const GROUPS = [['RUNNING', 'c32'], ['NEEDS YOU', 'c33'], ['TODO', 'c35'], ['IN FLIGHT', 'c34'], ['PARKED', 'c2'], ['OTHER LOGS', 'c2']]
+const GROUPS = [['RUNNING', 'c32'], ['IN FLIGHT', 'c34'], ['NEEDS YOU', 'c33'], ['TODO', 'c35'], ['PARKED', 'c2'], ['OTHER LOGS', 'c2']]
 const COLC = {todo: 'magenta', analysis: 'cyan', 'plan gate': 'yellow', implement: 'blue', verify: 'orange', review: 'magenta', quiz: 'yellow', merge: 'green', nightly: 'green', RC: 'green', done: 'dim'}
 const STAGEC = {analyze: 'cyan', implement: 'blue', 'verify-ui': 'orange', 'verify-api': 'orange', verify: 'orange', review: 'magenta', conflict: 'red'}
 const HELP = [
@@ -363,7 +363,7 @@ async function poll() {
 
 function render() {
   markSeen()
-  const rows = visible(), live = S.Rows.filter(r => !r.Hidden), other = S.Rows.filter(r => r.Group === 5).length, needs = live.filter(r => r.Group === 1).length, running = live.filter(r => r.Group === 0).length
+  const rows = visible(), live = S.Rows.filter(r => !r.Hidden), other = S.Rows.filter(r => r.Group === 5).length, needs = live.filter(r => r.Group === 2).length, running = live.filter(r => r.Group === 0).length
   $('brand').className = 'brand' + (S.Busy ? ' busy' : '')
   $('brand').title = S.Busy ? 'worker busy' : 'worker idle'
   const health = S.JiraErr || S.Svc === 'failed' ? 'bad' : S.JiraAge > 180 ? 'warn' : 'run'
