@@ -107,3 +107,6 @@ Open follow-ups. Items 1–3 come from the review-conventions change (live since
 
 24. Second mr slot (2026-12-03, `MR_SLOTS` 1 → 2, rollback `MR_SLOTS=1` in `~/.config/sw-factory.env`). Before: 7 days 13 mr starts queued ~92 min behind another ticket's mr. Calendar 2026-12-10:
    - 2026-12-10: `factory-compare 2026-12-03T09:30:00+01:00`. Better: `mr queued behind same-class slot` near 0, `lowest MemAvailable` not below ~9.5 GB, `stages ending with swap in use` not up. Worse → `MR_SLOTS=1`.
+
+25. Worker-created follow-up tickets (2026-12-03, rollback tag `sw-factory-pre-followup-2026-12-03`, README Guardrails "Implement"). Tested: `zsh -n`, `followups DEV-3906` for real → DEV-4072 (Technical, parent DEV-3910, CleverFarm, FE, Relates DEV-3906) + comment; dedup re-run and invalid file with a `jira` stub. Not run: a full impl run that writes the file itself.
+   - First impl run whose PLAN.md has a follow-up: log has `info: follow-up created`, agent made no `jira POST /rest/api/*/issue`.

@@ -350,6 +350,38 @@ implement() {
     --output-format stream-json --verbose </dev/null 2>>$LOG | tee $LOG_DIR/$KEY.stream.jsonl | stream >>$LOG)
   local MR=$(wt_mr $WT | jq -r '.web_url // empty')
   [[ -n "$MR" ]] && echo "  mr -> $MR" | tee -a $LOG && echo "$MR" >$LOG_DIR/$KEY.mr
+  followups $KEY
+}
+
+followups() {
+  local KEY=$1 F=$LOG_DIR/$1.followup.json DONE=$LOG_DIR/$1.followups SRC E S NK OUT=()
+  [[ -f $F ]] || return 0
+  jq -e 'if type == "array" then . else [.] end | length > 0 and all(.[]; (.summary | type == "string" and length > 0) and (.description | type == "string"))' $F >/dev/null 2>&1 \
+    || { info $KEY "follow-up file invalid, kept as $F.bad"; mv $F $F.bad; return 0 }
+  SRC=$(jira GET "/rest/api/2/issue/$KEY?fields=issuetype,parent,customfield_13543,components") && jq -e '.fields.issuetype.name' <<<$SRC >/dev/null 2>&1 \
+    || { info $KEY "follow-up: lookup failed for $KEY fields, file kept"; return 0 }
+  jq -c 'if type == "array" then .[] else . end' $F | while read -r E; do
+    S=$(jq -r .summary <<<$E)
+    NK=$(jq -r --arg s "$S" 'select(.summary == $s) | .key' $DONE 2>/dev/null | head -1)
+    if [[ -z "$NK" ]]; then
+      NK=$(jira POST /rest/api/2/issue "$(jq -nc --argjson e $E --argjson src $SRC '$src.fields as $f | {fields: ({project: {key: "DEV"}, issuetype: {id: $f.issuetype.id},
+        summary: $e.summary[0:250], description: $e.description}
+        + (if $f.parent then {parent: {key: $f.parent.key}} else {} end)
+        + (if $f.customfield_13543 then {customfield_13543: [$f.customfield_13543[] | {id}]} else {} end)
+        + (if ($f.components | length) > 0 then {components: [$f.components[] | {id}]} else {} end))}')" </dev/null | jq -r '.key // empty')
+      [[ -n "$NK" ]] || { info $KEY "follow-up create failed: $S"; note $KEY "follow-up ticket create failed, payload in \`$F\`"; return 0 }
+      jq -nc --arg s "$S" --arg k $NK '{summary: $s, key: $k}' >>$DONE
+      jira POST /rest/api/2/issueLink "{\"type\":{\"name\":\"Relates\"},\"inwardIssue\":{\"key\":\"$NK\"},\"outwardIssue\":{\"key\":\"$KEY\"}}" </dev/null >/dev/null \
+        || info $KEY "follow-up $NK: link to $KEY failed"
+      info $KEY "follow-up created: $NK $S"
+    fi
+    OUT+=("* [$NK|https://cleverfarm.atlassian.net/browse/$NK] $S")
+  done
+  rm -f $F
+  (( ${#OUT} )) && jira add-comment $KEY "🤖 _${AI_MARK}_
+Follow-up tickety z tohoto běhu:
+${(F)OUT}" </dev/null >/dev/null
+  return 0
 }
 
 why() { [[ -n "${WHY:-}" ]] && echo "$1" >$WHY; return 2 }
