@@ -46,6 +46,8 @@ func TestStage(t *testing.T) {
 		"verify failed":   {"ai-done", "ai-mr", "ai-verify-failed"},
 		"analysis failed": {"triage-failed"},
 		"questions":       {"needs-answer", "ai-fix"},
+		"ui-fix new":      {"ui-fix"},
+		"ui-fix deploy":   {"ui-fix", "ui-fix-deploy"},
 	}
 	for want, ls := range cases {
 		if got := stage(ls); got != want {

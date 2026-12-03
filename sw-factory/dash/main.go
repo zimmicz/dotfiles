@@ -111,6 +111,8 @@ func stage(ls []string) string {
 		return "implementing"
 	case has["triaged"]:
 		return "plan gate"
+	case has["ui-fix"]:
+		return "ui-fix " + uiFixState(ls)
 	}
 	return "new"
 }
