@@ -1390,7 +1390,7 @@ func (s *server) handler() http.Handler {
 			http.Error(w, "not an http(s) url", http.StatusBadRequest)
 			return
 		}
-		if out, err := exec.Command("systemd-run", "--user", "--collect", "--quiet", "sh", "-c", `i3-msg -q '[class="Vivaldi" instance="^vivaldi"] focus'; sleep 0.2; exec xdg-open "$1"`, "sh", a.URL).CombinedOutput(); err != nil {
+		if out, err := exec.Command("systemd-run", "--user", "--collect", "--quiet", "sh", "-c", `i3-msg -q 'workspace number 2'; sleep 0.2; exec vivaldi --profile-directory=Default "$1"`, "sh", a.URL).CombinedOutput(); err != nil {
 			http.Error(w, strings.TrimSpace(string(out))+" "+err.Error(), http.StatusInternalServerError)
 		}
 	})
