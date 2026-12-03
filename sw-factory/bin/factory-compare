@@ -79,6 +79,13 @@ psihi() { gawk -F'\t' -v p=$1 '$1 == p && $5 != "-" { t++; if ($5 >= 25) h++ } E
 
 CPUR=$([[ -f $LOG_DIR/cpu.tsv ]] && while IFS=$'\t' read -r TS ST K CPU W STALL RC; do printf '%s\t%s\t%s\t%s\n' $(period_of $TS) $ST $CPU $(( W ? 100 * STALL / W : 0 )); done <$LOG_DIR/cpu.tsv)
 cpuc() { gawk -F'\t' -v p=$1 -v s=$2 -v c=$3 '$1 == p && $2 == s { print $c }' <<<"$CPUR" | med }
+QUEUED=$([[ -f $LOG_DIR/cpu.tsv ]] && gawk -F'\t' '
+  BEGIN { split("impl:impl rfix:impl mr:mr review:review verify:verify new:triage reply:triage", m, " "); for (i in m) { split(m[i], x, ":"); C[x[1]] = x[2] } }
+  { t = $1; gsub(/[-T:]/, " ", t); sub(/\+.*/, "", t); e = mktime(t) ; if (e < 0 || !($2 in C)) next; n++; E[n] = e; S[n] = e - $5; K[n] = $3; CL[n] = C[$2]; TS[n] = $1 }
+  END { for (i = 1; i <= n; i++) { b = 0; for (j = 1; j <= n; j++) if (K[j] != K[i] && CL[j] == CL[i] && S[j] < S[i] && S[i] - E[j] >= 0 && S[i] - E[j] <= 75 && (!b || E[j] > E[b])) b = j
+      if (!b) continue; r = S[b]; for (j = 1; j <= n; j++) if (K[j] == K[i] && E[j] <= S[i] && E[j] > r) r = E[j]
+      print TS[i] "\t" CL[i] "\t" (S[i] - r) / 60 } }' $LOG_DIR/cpu.tsv | while IFS=$'\t' read -r TS CL W; do printf '%s\t%s\t%s\n' $(period_of $TS) $CL $W; done)
+queued() { gawk -F'\t' -v p=$1 -v c=$2 '$1 == p && $2 == c { n++; s += $3 } END { printf "%d min (%d starts)", s, n }' <<<"$QUEUED" }
 
 CHK=$(gawk '
 function sec(l) { return substr(l, 1, 2) * 3600 + substr(l, 4, 2) * 60 + substr(l, 7, 2) }
@@ -135,6 +142,9 @@ row "ticks with CPU stalled ≥ 25 %" "$(psihi before)" "$(psihi after)"
 for S in impl mr rfix verify review; do
   row "$S CPU s per run" "$(cpuc before $S 3)" "$(cpuc after $S 3)"
   row "$S % of wall time stalled on CPU" "$(cpuc before $S 4)" "$(cpuc after $S 4)"
+done
+for S in mr impl triage verify review; do
+  row "$S queued behind same-class slot (est., start ≤ 75 s after other ticket's $S ended)" "$(queued before $S)" "$(queued after $S)"
 done
 row "git commit wall s (pre-commit hook)" "$(chk commit before)" "$(chk commit after)"
 row "full test / lint / typecheck calls per implement run that ran any" "$(chk gate before)" "$(chk gate after)"
