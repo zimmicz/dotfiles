@@ -266,6 +266,8 @@ for key, label, span in (('five', '5h', 5*3600), ('seven', '7d', 7*86400)):
     proj = used / elapsed
     color = '\033[38;5;220m' if proj < 80 else ('\033[38;5;114m' if proj <= 105 else '\033[38;5;203m')
     out.append(f'{color}{label} {used:.0f}%→{proj:.0f}%\033[38;5;245m ({eta})\033[0m')
+if out and d.get('ts'):
+    out.append(f\"\033[38;5;245m@{time.strftime('%H:%M', time.localtime(d['ts']))}\033[0m\")
 print(' · '.join(out))
 " 2>/dev/null)
 [[ -n "$rate_segment" ]] && rate_segment=" | ${rate_segment}"
