@@ -22,7 +22,7 @@ PROMPT="Process the Číst později database now."
 DENY=()
 if (( DRY )); then
   PROMPT="DRY RUN. $PROMPT"
-  DENY=(--disallowedTools "Bash(jira:*) mcp__claude_ai_Notion__notion-update-page mcp__claude_ai_Notion__notion-create-pages mcp__claude_ai_Notion__notion-create-comment mcp__claude_ai_Notion__notion-delete-pages")
+  DENY=(--disallowedTools "Bash(jira:*) mcp__notion__notion-update-page mcp__notion__notion-create-pages mcp__notion__notion-create-comment mcp__notion__notion-delete-pages")
 fi
 
 cd $HOME/work/cleverfarm/agents
@@ -60,8 +60,8 @@ run() {
   [[ "$result" == NOTHING ]] || REPORT+=("**$heading**"$'\n'"$result")
 }
 
-run read-it-later-organizer "mcp__claude_ai_Notion mcp__claude-in-chrome WebFetch Bash(jira:*) Bash(jq:*)" "→ Jira"
-run read-it-later-followup "mcp__claude_ai_Notion mcp__claude-in-chrome WebFetch" "→ Followupy"
+run read-it-later-organizer "mcp__notion mcp__claude-in-chrome WebFetch Bash(jira:*) Bash(jq:*)" "→ Jira"
+run read-it-later-followup "mcp__notion mcp__claude-in-chrome WebFetch" "→ Followupy"
 
 (( DRY )) && exit 0
 
