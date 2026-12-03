@@ -561,6 +561,41 @@ func planPath(key string) string {
 	return m[0]
 }
 
+func adrVerdict(plan string) string {
+	lines := strings.Split(plan, "\n")
+	for i, l := range lines {
+		if strings.TrimSpace(l) != "## ADR" {
+			continue
+		}
+		for _, n := range lines[i+1:] {
+			n = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(n), "-"))
+			if n == "" {
+				continue
+			}
+			if strings.HasPrefix(n, "CREATE:") || strings.HasPrefix(n, "SKIP:") {
+				if len(n) > 90 {
+					n = n[:90] + "…"
+				}
+				return n
+			}
+			return ""
+		}
+	}
+	return ""
+}
+
+func adrOf(key string) string {
+	p := planPath(key)
+	if p == "" {
+		return ""
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	return adrVerdict(string(b))
+}
+
 func proposedFiles(key string) []string {
 	var out []string
 	for _, f := range []string{key + ".md", key + ".api.md"} {

@@ -71,7 +71,7 @@ type report struct {
 
 type rowOut struct {
 	Key, Stage, Summary, Verdict, MR, MRIID, MRDetail, Last, Phase string
-	Icon, Color, Label, Ball, Next, Col, JiraURL                   string
+	Icon, Color, Label, Ball, Next, Col, JiraURL, ADR              string
 	Group                                                          int
 	Cost                                                           float64
 	Seen                                                           int64
@@ -180,6 +180,9 @@ func (s *server) out(r row) rowOut {
 		Running: r.running, Todo: r.todo, Hidden: r.stage == "RC" || r.stage == "done", Resume: r.resume != "", Jira: r.jira, Labels: r.labels}
 	if !r.seen.IsZero() {
 		o.Seen = r.seen.Unix()
+	}
+	if !o.Hidden {
+		o.ADR = adrOf(r.key)
 	}
 	if m := mrIIDRe.FindStringSubmatch(r.mr); m != nil {
 		o.MRIID = m[1]
