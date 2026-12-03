@@ -4,6 +4,7 @@ W=${0:A:h:h}/bin/factory-worker
 source <(sed -n '/^DATA_RE=/,/^}/p' $W)
 source <(grep '^POSTED_RE=' $W)
 source <(grep '^stage_mem()' $W)
+source <(grep '^hold_fillers()' $W)
 source ${0:A:h:h}/lib/common.zsh
 source <(grep -E '^(BLOCKERS_JQ|BE_MRS_JQ|ENV_PICK_JQ|JOBS_GREEN_JQ)=' $W)
 T=$(mktemp -d)
@@ -12,6 +13,8 @@ fails=0
 check() { [[ "$2" == "$3" ]] && echo "ok   $1" || { echo "FAIL $1: got '$2' want '$3'"; fails=1 } }
 
 check "MemoryHigh per stage" "$(for s in impl rfix mr verify review; do stage_mem $s; done | paste -sd' ')" "7G 7G 6G 5G 4G"
+
+check "fillers held, others kept" "$(print -l "impl DEV-1 r" "review DEV-2 r" "env env-DEV-2 DEV-2 5" "impl DEV-12 r" "done DEV-3" | hold_fillers "DEV-2 DEV-3" | paste -sd,)" "impl DEV-1 r,impl DEV-12 r,done DEV-3"
 
 print -l 'VERDICT: blocked' 'S1 Map: pass — ok' 'S7 Group: blocked — DATA: no group fixture' 'S8 Telematics: blocked — DATA: missing machine' >$T/data
 check "data-only → ids" "$(data_only $T/data)" "S7,S8"

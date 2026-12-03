@@ -101,7 +101,7 @@ No snapshot → no headroom. What it gates:
 - **Off-hours** (outside Mon–Fri 06–18; the timer runs 24/7): no headroom → only `done` spawns, every LLM stage waits. Headroom → the full pipeline runs, same as daytime. `deps` + `sentry` run in work hours only; no "alive" Slack line off-hours.
 - **Filler intake**, day and night: no `triage` ticket queued + headroom + fewer than `FILL_MAX_WAITING` (3) `ai-filler` tickets in flight (not Done, not merged = not `$SHIPPED_ST`) → the top `filler` ticket by Jira rank (To Do, has a `repo-*` label, not an epic) gets `filler` → `triage` + `ai-filler`, Slack line `filler taken in`. From there the normal pipeline.
 - **Filler autopilot** (2026-12-03, `FILL_AUTOPILOT=0` turns it off): an `ai-filler` ticket whose analysis ends without questions (or whose questions I answered) gets `ai-fix` by itself, Slack line `filler autopilot: plan approved without you`. Not when there is no `holdout/<KEY>.md` or no scenario can run (`unrunnable`): then it waits at the plan gate like any ticket. Questions (`needs-answer`) still wait for me. The merge stays mine: the factory ends at a verified, reviewed draft MR.
-- Daytime stages of other tickets are not gated (same as before). `.limit` stays as the backstop.
+- **Filler stages**, day and night (2026-12-03): no headroom → every stage of an `ai-filler` ticket (except `done`) waits, `hold_fillers`; log line `filler stages held (<keys>)`. Daytime stages of other tickets are not gated. `.limit` stays as the backstop.
 
 `usage.tsv` logs each stage's usage before / after, the data for per-stage costs (TODO 22).
 
@@ -328,7 +328,6 @@ create ticket ~$0.45 · analysis ~$0.65 · reply ~$0.4 · implement ~$1.6 (opus)
 
 - editing an old non-AI comment counts as a new reply if it's the last one
 - off-hours runs need the laptop on; a missed night is not caught up (`Persistent=true` fires only one tick)
-- filler intake gates on usage only at intake; its later stages (impl / review / verify) run like any approved ticket, off-hours gated again by `headroom`
 - usage snapshot sees only Claude Code (stages + my interactive sessions); claude.ai chat use shows up at the next stage / statusline reading
 - MCP login expiry → runs fail. sentry-triage without `TRIAGE_DONE` → one Slack note per day (`sentry-failed-noted` stamp) with the `TRIAGE_FAILED` reason; fix Sentry auth via `/mcp` → claude.ai Sentry. Worker failures → `*-failed` labels / logs
 - usage limit: `sentry-triage` / `deps-triage` run their own `claude -p` without the limit detection (skipped only once a ticket stage has written `.limit`); while `.limit` holds, the whole tick is skipped, so the merge gate and `done` wait too; no Slack line, only the journal + `<KEY>.log`

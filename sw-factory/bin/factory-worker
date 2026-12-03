@@ -97,6 +97,8 @@ headroom() {
   [[ $R != *" full" ]]
 }
 
+hold_fillers() { awk -v f=" $1 " '$1 == "done" { print; next } { k = $2; sub(/^env-/, "", k); if (index(f, " " k " ") == 0) print }' }
+
 usage_now() { jq -r '"\(.five // "")\t\(.seven // "")"' $USAGE 2>/dev/null || printf '\t\n' }
 
 stream() {
@@ -152,6 +154,7 @@ plan_ok() {
   grep -q '^## Plan$' $1 || M+=("## Plan")
   grep -q '^## Implementation$' $1 || M+=("## Implementation")
   grep -q '^## Requirements' $1 && ! grep -q '^### Acceptance criteria$' $1 && M+=("### Acceptance criteria")
+  [[ -f ${1:h}/GLOSSARY.md ]] && ! awk '/^## ADR$/{f=1;next} f&&NF{d=1;sub(/^- /,"");exit !($0 ~ /^(CREATE|SKIP):/)} END{if(!d)exit 2}' $1 && M+=("## ADR (first line CREATE: or SKIP:)")
   (( $#M )) || return 0
   echo "  PLAN.md lacks: ${(j:, :)M}" | tee -a $2
   return 1
@@ -1784,6 +1787,12 @@ if [[ -z "${1:-}" ]]; then
   if ! workhours && (( HR_OK )); then
     WORK=$(grep '^done ' <<<$WORK)
     echo "off-hours, $HR: LLM stages held"
+  elif (( HR_OK )); then
+    FK=$(search 'project = DEV AND labels = ai-filler AND statusCategory != Done' 20 | jq -r '[.issues[].key] | join(" ")')
+    if [[ -n $FK ]]; then
+      WORK=$(hold_fillers "$FK" <<<$WORK)
+      echo "$HR: filler stages held ($FK)"
+    fi
   fi
 fi
 TD=$EPOCHREALTIME
