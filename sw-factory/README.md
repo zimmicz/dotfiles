@@ -364,6 +364,8 @@ By hand: `factory-worker DEV-X --env` re-runs the latest `env:` comment. Not cov
 
 ## Rollback
 
+ADR in triage grill (2026-12-03, tag `sw-factory-pre-adr-2026-12-03`): triage writes `## ADR` in PLAN.md of glossary repos, first line `CREATE: <title>` + full ADR text or `SKIP: <why>`; `plan_ok` in factory-worker fails the run without it; implementer commits a `CREATE` to `docs/adr/<KEY>-<slug>.md`; dash shows an `ADR create` / `ADR skip` chip. Rollback: `git -C ~/dotfiles revert <the "ADR in triage grill" and "ADR verdict" commits>` (revert, not a file checkout: other factory work landed after the tag). Eval: `~/.local/state/sw-factory/eval/adr/` (`run.zsh <KEY> <N> adr plain|grill1|grill2`, `count.zsh`).
+
 Second mr slot (2026-12-03): `MR_SLOTS=1` in `~/.config/sw-factory.env` (no code change needed).
 
 Triage without the repo's `.mcp.json` servers (2026-12-03, tag `sw-factory-pre-triage-mcpjson-2026-12-03`): `git -C ~/dotfiles revert <commit of "triage drops repo .mcp.json servers">` (factory-worker had other work committed after the tag, so no file checkout).
