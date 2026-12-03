@@ -175,7 +175,7 @@ data_only() {
 }
 
 grill_bump() {
-  echo $(( $(<$LOG_DIR/$1.round 2>/dev/null || echo 0) + 1 )) >$LOG_DIR/$1.round
+  echo $(( $(2>/dev/null <$LOG_DIR/$1.round || echo 0) + 1 )) >$LOG_DIR/$1.round
   date +%s >$STALLED/$1.ask
   rm -f $STALLED/$1.askalert
 }
@@ -262,7 +262,7 @@ analyze() {
     echo "  no repo '$REPO'" | tee -a $LOG
     return 1
   fi
-  local SETUP=$(cd $REPOS/$REPO && cf-work $KEY --no-launch --no-claim --comments-after $(<$HANDLED/$KEY 2>/dev/null || echo 0) 2>&1)
+  local SETUP=$(cd $REPOS/$REPO && cf-work $KEY --no-launch --no-claim --comments-after $(2>/dev/null <$HANDLED/$KEY || echo 0) 2>&1)
   echo "$SETUP" >>$LOG
   local WT=($REPOS/$REPO/.worktrees/${KEY}-*(N/[1]))
   local TIER=$(grep -oP 'claude --model \K\w+' <<<"$SETUP" || echo sonnet)
@@ -275,7 +275,7 @@ analyze() {
   wm_window $WT $LOG; local GARGS=""
   if [[ -n "${GRILL:-}" ]]; then
     rm -f $LOG_DIR/$KEY.grill
-    GARGS=" --grill --round $(( $(<$LOG_DIR/$KEY.round 2>/dev/null || echo 0) + 1 ))"
+    GARGS=" --grill --round $(( $(2>/dev/null <$LOG_DIR/$KEY.round || echo 0) + 1 ))"
   fi
   (cd $WT && claude -p "/cf-work-headless $KEY$GARGS" \
     --model $TIER $DIRS --settings "$TRIAGE_SETTINGS" --mcp-config "$(mcp_config $LOG_DIR/$KEY.triage-media)" \
@@ -334,7 +334,7 @@ implement() {
   echo "=== implement $KEY ($REPO) $(date -Iseconds)" | tee -a $LOG
   [[ -n "${3:-}" ]] && echo "  variant: ${3%% *}" >>$LOG
   [[ -n "$REPO" && -d $REPOS/$REPO/.git ]] || { echo "  no repo '$REPO'" | tee -a $LOG; return 1; }
-  local SETUP=$(cd $REPOS/$REPO && cf-work $KEY --no-launch --comments-after $(<$HANDLED/$KEY 2>/dev/null || echo 0) 2>&1)
+  local SETUP=$(cd $REPOS/$REPO && cf-work $KEY --no-launch --comments-after $(2>/dev/null <$HANDLED/$KEY || echo 0) 2>&1)
   echo "$SETUP" >>$LOG
   local WT=($REPOS/$REPO/.worktrees/${KEY}-*(N/[1]))
   local TIER=$(grep -oP 'claude --model \K\w+' <<<"$SETUP" || echo sonnet)
@@ -843,7 +843,7 @@ gl_human_max() {
 }
 
 gl_unanswered() {
-  local T L P ID="" N H=$(<$GLHANDLED/$1 2>/dev/null || echo 0)
+  local T L P ID="" N H=$(2>/dev/null <$GLHANDLED/$1 || echo 0)
   T=$(mr_targets $1 $2) || return 1
   GLME=${GLME:-$(glab api user </dev/null | jq -r .username)}
   [[ -n "$GLME" ]] || return 1
@@ -882,7 +882,7 @@ gl_event_keys() {
       [[ $K == - ]] && continue
       H=0
       [[ -f $GLHANDLED/$K ]] && H=$(<$GLHANDLED/$K)
-      (( N > H )) && echo $K
+      if (( N > H )); then echo $K; fi
     done | sort -u
 }
 
@@ -1223,7 +1223,7 @@ unverify() {
 stage_mr() {
   echo "--- MR follow-up $1"
   local ID=$(snap_human $1) S=$(snap_all $1) H0=$(wt_heads $1) RS=$(ticket_repos $1)
-  local GLID=$(gl_human_max $1 $RS </dev/null) U=$(gl_unanswered $1 $RS </dev/null) AFTER=$(<$GLHANDLED/$1 2>/dev/null || echo 0)
+  local GLID=$(gl_human_max $1 $RS </dev/null) U=$(gl_unanswered $1 $RS </dev/null) AFTER=$(2>/dev/null <$GLHANDLED/$1 || echo 0)
   [[ -n "$U" ]] && AFTER=$(( U - 1 ))
   implement $1 ${2-} "--mr-notes-after $AFTER"
   env_push $1 "$H0"
@@ -1330,7 +1330,7 @@ stage_review() {
 stage_rfix() {
   local KEY=$1 H0=$(wt_heads $1) RC MR=$(cat $LOG_DIR/$1.mr 2>/dev/null)
   has_label $KEY ai-review-retry || { echo "  no ai-review-retry (stale search index), skipped"; return 0 }
-  local N=$(<$LOG_DIR/$KEY.rfix-count 2>/dev/null || echo 0)
+  local N=$(2>/dev/null <$LOG_DIR/$KEY.rfix-count || echo 0)
   if (( N >= ${RFIX_MAX:-2} )); then
     relabel $KEY ai-review-retry ai-review-findings; note $KEY "review fix cap reached ($N rounds), needs you: \`$LOG_DIR/$KEY.review.md\`"
     return 0
@@ -1358,7 +1358,7 @@ stage_cifix() {
   local KEY=$1 H0=$(wt_heads $1) RED N
   has_label $KEY ai-fix-failed && { echo "  ai-fix-failed, skipped"; return 0 }
   RED=($(ci_red $KEY $2 </dev/null)) || { echo "  pipeline no longer red, skipped"; return 0 }
-  N=$(<$LOG_DIR/$KEY.cifix-count 2>/dev/null || echo 0)
+  N=$(2>/dev/null <$LOG_DIR/$KEY.cifix-count || echo 0)
   if (( N >= ${CIFIX_MAX:-3} )); then
     echo $RED[2] >$LOG_DIR/$KEY.cifix-pipe
     relabel $KEY "" ai-fix-failed; note $KEY "CI fix cap reached ($N rounds), pipeline still red, needs you: $RED[3]"
@@ -1529,7 +1529,7 @@ run_stage() {
   local RC=$?
   (( RC != 75 )) && printf '%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n' "$(date -Iseconds)" $1 $2 $(( $(date +%s) - W0 )) "$U0" "$(usage_now)" $RC "$(workhours && echo day || echo off)" >>$LOG_DIR/usage.tsv
   local CG=/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)
-  local P=$(<$CG/memory.peak 2>/dev/null)
+  local P=$(2>/dev/null <$CG/memory.peak)
   [[ -n $P ]] && printf '%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n' "$(date -Iseconds)" $1 $2 $(( P / 1048576 )) $A0 $(mem_mb MemAvailable) $S0 $(swap_mb) $RC >>$LOG_DIR/mem.tsv
   local CPU=$(awk '$1 == "usage_usec" { print int($2 / 1e6) }' $CG/cpu.stat 2>/dev/null) STALL=$(awk -F'total=' '/^some/ { print int($2 / 1e6) }' $CG/cpu.pressure 2>/dev/null)
   [[ -n $CPU && -n $STALL ]] && (( RC != 75 )) && printf '%s\t%s\t%s\t%d\t%d\t%d\t%s\n' "$(date -Iseconds)" $1 $2 $CPU $(( $(date +%s) - W0 )) $STALL $RC >>$LOG_DIR/cpu.tsv
