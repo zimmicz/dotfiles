@@ -1,0 +1,6 @@
+[Unit]
+Description=sw-factory stage units: shared memory cap and low CPU weight next to app.slice
+
+[Slice]
+MemoryHigh=14G
+CPUWeight=20

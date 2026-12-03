@@ -11,7 +11,7 @@ trap 'rm -rf $T' EXIT
 fails=0
 check() { [[ "$2" == "$3" ]] && echo "ok   $1" || { echo "FAIL $1: got '$2' want '$3'"; fails=1 } }
 
-check "MemoryHigh per stage" "$(for s in impl rfix mr verify review; do stage_mem $s; done | paste -sd' ')" "7G 7G 6G infinity infinity"
+check "MemoryHigh per stage" "$(for s in impl rfix mr verify review; do stage_mem $s; done | paste -sd' ')" "7G 7G 6G 5G 4G"
 
 print -l 'VERDICT: blocked' 'S1 Map: pass — ok' 'S7 Group: blocked — DATA: no group fixture' 'S8 Telematics: blocked — DATA: missing machine' >$T/data
 check "data-only → ids" "$(data_only $T/data)" "S7,S8"
