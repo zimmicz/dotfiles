@@ -39,7 +39,7 @@ A `Conversation compacted` notice mid-run → before the next step re-read this 
 ## Implement
 
 4. All plan steps in one go. Stay strictly in plan scope.
-4a. `PLAN.md` has `## Terms` → add or update those entries in `GLOSSARY.md` verbatim (same format as the file, alphabetical within its group), part of the same commits as the code. Never create ADRs.
+4a. `PLAN.md` has `## Terms` → add or update those entries in `GLOSSARY.md` verbatim (same format as the file, alphabetical within its group), part of the same commits as the code. `PLAN.md` has `## ADR` starting `CREATE:` → write its text verbatim to the path in the change map (`docs/adr/<KEY>-<slug>.md`), in the first commit. `SKIP:` or no `## ADR` → no ADR. Implementation forces a different decision than the ADR states → keep the ADR as written, add a `[!]` line to the MR description, never edit the decision yourself; the reviewer raises it.
 
 ## Verify
 
