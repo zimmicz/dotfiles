@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,27 +55,12 @@ func uiFixLocal(dir, key string) (m uiFixMeta, cost float64) {
 }
 
 func fetchUIFix(dir string) ([]uiFixRow, error) {
-	var out struct {
-		Issues []struct {
-			Key    string
-			Fields struct {
-				Summary  string
-				Labels   []string
-				Updated  string
-				Reporter struct{ DisplayName string }
-				Status   struct {
-					Name           string
-					StatusCategory struct{ Key string }
-				}
-			}
-		}
-	}
-	jql := "project = DEV AND labels = ui-fix AND (statusCategory != Done OR updated >= -7d) ORDER BY updated DESC"
-	if err := jiraReq("GET", "/rest/api/3/search/jql?fields=labels,summary,updated,status,reporter&maxResults=100&jql="+url.QueryEscape(jql), nil, &out); err != nil {
+	issues, err := search("project = DEV AND labels = ui-fix AND (statusCategory != Done OR updated >= -7d) ORDER BY updated DESC")
+	if err != nil {
 		return nil, err
 	}
-	rows := make([]uiFixRow, 0, len(out.Issues))
-	for _, i := range out.Issues {
+	rows := make([]uiFixRow, 0, len(issues))
+	for _, i := range issues {
 		m, cost := uiFixLocal(dir, i.Key)
 		rows = append(rows, uiFixRow{
 			Key: i.Key, Summary: i.Fields.Summary, State: uiFixState(i.Fields.Labels),
