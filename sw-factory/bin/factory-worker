@@ -613,6 +613,13 @@ env_auto() {
   esac
 }
 
+pipe_state() {
+  local J B
+  J=$(glab api "projects/$1/pipelines/$2/jobs?per_page=100" </dev/null) || { echo running; return }
+  B=$(glab api "projects/$1/pipelines/$2/bridges?per_page=100" </dev/null) || { echo running; return }
+  jq -nr --argjson j "$J" --argjson b "$B" "$PIPE_STATE_JQ"
+}
+
 verify_targets() {
   local KEY=$1 R WT MR PID IID PIPE SHA PS EN
   [[ -n "$2" ]] || { why "no repo-* label"; return 2 }
@@ -626,9 +633,8 @@ verify_targets() {
     [[ -n "$MR" ]] || { why "no open MR in $R"; return 2 }
     PID=$(jq -r .project_id <<<$MR) IID=$(jq -r .iid <<<$MR)
     PIPE=$(glab api "projects/$PID/merge_requests/$IID/pipelines" </dev/null | jq -c '.[0] // empty')
-    PS=$(jq -r .status <<<$PIPE)
-    [[ "$PS" == (running|failed) ]] && glab api "projects/$PID/pipelines/$(jq -r .id <<<$PIPE)/jobs?per_page=100" </dev/null \
-      | jq -e "$JOBS_GREEN_JQ" >/dev/null && PS=success
+    PS=
+    [[ -n "$PIPE" ]] && PS=$(pipe_state $PID $(jq -r .id <<<$PIPE))
     [[ "$PS" == success ]] || { why "pipeline ${PS:-missing} in $R, $(jq -r .web_url <<<$MR)"; return 2 }
     SHA=$(jq -r .sha <<<$PIPE)
     if [[ $2 == cf-farm-frontend && -z "$EN" ]] && ! grep -q '^NONE:' $HOLDOUT/$KEY.md 2>/dev/null && ! glab api --paginate "projects/$PID/merge_requests/$IID/notes?per_page=100" </dev/null \
@@ -661,12 +667,9 @@ ci_red() {
     [[ -n "$MR" && "$(jq -r .sha <<<$MR)" == "$(git -C $WT rev-parse HEAD 2>/dev/null)" ]] || continue
     PID=$(jq -r .project_id <<<$MR) IID=$(jq -r .iid <<<$MR)
     PIPE=$(glab api "projects/$PID/merge_requests/$IID/pipelines" </dev/null | jq -c '.[0] // empty')
-    [[ "$(jq -r .status <<<$PIPE)" == failed ]] || continue
+    [[ -n "$PIPE" ]] || continue
     PI=$(jq -r .id <<<$PIPE)
-    if glab api "projects/$PID/pipelines/$PI/jobs?per_page=100" </dev/null | jq -e "$JOBS_GREEN_JQ" >/dev/null \
-      && ! glab api "projects/$PID/pipelines/$PI/bridges?per_page=100" </dev/null | jq -e 'any(.[]; .downstream_pipeline.status == "failed" and (.allow_failure | not))' >/dev/null; then
-      continue
-    fi
+    [[ "$(pipe_state $PID $PI)" == failed ]] || continue
     echo "$R $PI $(jq -r .web_url <<<$PIPE)"
     return 0
   done
@@ -1103,7 +1106,11 @@ REPOS_JQ='.issues[] | "\(.key) \(.fields.labels | map(select(startswith("repo-")
 RFIX_JQ='any(. == "ai-review-retry")'
 REVIEW_JQ='any(. == "ai-verified") and (any(IN("ai-reviewed", "ai-review-retry", "ai-review-findings")) | not)'
 VERIFY_JQ='any(IN("ai-verified", "ai-verify-failed", "ai-review-retry")) | not'
-JOBS_GREEN_JQ='all(.[]; .status == "success" or .status == "manual" or .status == "skipped" or (.status == "failed" and .allow_failure))'
+PIPE_STATE_JQ='def busy: IN("created", "pending", "running", "preparing", "waiting_for_resource", "scheduled", "canceling");
+  def red: any(.status, .downstream_pipeline.status; IN("failed", "canceled")) and (.allow_failure | not);
+  if any($j[], $b[]; (.status | busy) or ((.downstream_pipeline.status // "") | busy)) then "running"
+  elif any($j[], $b[]; red) then "failed"
+  else "success" end'
 aimr() { jq -c "{issues: [.issues[]? | select(.fields.labels | ${1:-true})][:20]}" <<<$AIMR }
 
 autopilot() {
