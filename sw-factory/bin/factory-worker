@@ -47,6 +47,7 @@ foreach inputs as $m ({b: 0, n: 0, c: 0, peak: 0};
     | [ (if $m.type == "system" and $m.subtype == "init" then ("🆔 session \($m.session_id) — reopen: cd \($m.cwd) && claude --resume \($m.session_id) — transcript ~/.claude/projects/\($m.cwd | gsub("[/.]"; "-"))/\($m.session_id).jsonl", ($m.mcp_servers[]? | select(.status != "connected") | "⚠️ mcp \(.name) \(.status)"))
         elif $m.type == "system" and $m.subtype == "compact_boundary" then "🧹 compacted (\($m.compactMetadata.trigger // "?"), \((($m.compactMetadata.preTokens // 0) / 1000) | floor)K before)"
         elif $m.type == "assistant" then ($m.message.content[] | if .type == "text" then "💬 " + .text elif .type == "tool_use" then "🔧 " + .name + " " + (.input | tostring)[0:200] else empty end)
+        elif $m.type == "rate_limit_event" then "📊 " + ($m.rate_limit_info.unifiedWindows // {} | {five: (.five_hour.utilization | if . == null then null else . * 100 end), five_reset: .five_hour.resetsAt, seven: (.seven_day.utilization | if . == null then null else . * 100 end), seven_reset: .seven_day.resetsAt} | tojson)
         elif $m.type == "result" then "✅ exit error=\($m.is_error) cost=$\($m.total_cost_usd) turns=\(.n) peak=\((.peak / 1000) | floor)K\n\($m.result // "")" else empty end),
         (if .nb > .b then "📏 ctx \((.c / 1000) | floor)K (turn \(.n))" else empty end)
       ] | map("\($t) \(.)"))
@@ -72,9 +73,35 @@ limit_bail() {
   exit 2
 }
 
+USAGE=${CLAUDE_USAGE_FILE:-$HOME/.local/state/claude-usage.json}
+
+workhours() { local H=$(date +%H); (( $(date +%u) <= 5 && 10#$H >= 6 && 10#$H <= 18 )) }
+
+headroom() {
+  [[ -s $USAGE ]] || { echo "usage: no snapshot ($USAGE)"; return 1 }
+  local C5=${FILL_5H_NIGHT:-90} R
+  workhours && C5=${FILL_5H_DAY:-60}
+  R=$(jq -r --argjson now $(date +%s) --argjson c5 $C5 --argjson cn ${FILL_5H_NIGHT:-90} --argjson cw ${FILL_WEEK_MAX:-90} --argjson burn $(( ${FILL_BURN_H:-12} * 3600 )) '
+    def live(u; r): if (.[r] // 0) > $now then (.[u] // 0) else 0 end;
+    live("five"; "five_reset") as $f | live("seven"; "seven_reset") as $s
+    | ((.seven_reset // 0) - $now) as $left
+    | (if $left > 0 then 1 - $left / 604800 else 0 end) as $el
+    | ($left > 0 and $left < $burn) as $burning
+    | (if $burning then $cn else $c5 end) as $cap
+    | (if $el >= 0.05 then $s / $el else null end) as $proj
+    | "5h \($f | round)%/\($cap)% 7d \($s | round)%"
+      + (if $burning then " burn, reset in \($left / 3600 | floor)h" elif $proj != null then " →\($proj | round)%/\($cw)%" else "" end)
+      + (if $f < $cap and ($burning or $proj == null or $proj < $cw) then "" else " full" end)' $USAGE 2>/dev/null) || { echo "usage: snapshot unreadable"; return 1 }
+  echo "usage $R"
+  [[ $R != *" full" ]]
+}
+
+usage_now() { jq -r '"\(.five // "")\t\(.seven // "")"' $USAGE 2>/dev/null || printf '\t\n' }
+
 stream() {
   local L
   jq --unbuffered -nr "$STREAM_JQ" | while IFS= read -r L; do
+    if [[ $L == ??:??:??" 📊 {"* ]]; then ${SELF:h:h:h}/bin/claude-usage-save stream <<<"${L#* 📊 }"; continue; fi
     print -r -- "$L"
     if [[ $L == "You've hit your "*limit* ]]; then limit_mark "$L"; fi
   done
@@ -1390,10 +1417,11 @@ mem_mb() { awk -v k="$1:" '$1 == k { print int($2 / 1024) }' /proc/meminfo }
 swap_mb() { echo $(( $(mem_mb SwapTotal) - $(mem_mb SwapFree) )) }
 
 run_stage() {
-  local A0=$(mem_mb MemAvailable) S0=$(swap_mb) L=$LOCKS/$2 W0=$(date +%s)
+  local A0=$(mem_mb MemAvailable) S0=$(swap_mb) L=$LOCKS/$2 W0=$(date +%s) U0=$(usage_now)
   [[ $1 == verify ]] && L=$LOCKS/$2.verify
   flock -n -o -E 75 $L $SELF --stage "$@" </dev/null
   local RC=$?
+  (( RC != 75 )) && printf '%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n' "$(date -Iseconds)" $1 $2 $(( $(date +%s) - W0 )) "$U0" "$(usage_now)" $RC "$(workhours && echo day || echo off)" >>$LOG_DIR/usage.tsv
   local CG=/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)
   local P=$(<$CG/memory.peak 2>/dev/null)
   [[ -n $P ]] && printf '%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n' "$(date -Iseconds)" $1 $2 $(( P / 1048576 )) $A0 $(mem_mb MemAvailable) $S0 $(swap_mb) $RC >>$LOG_DIR/mem.tsv
@@ -1528,6 +1556,8 @@ elif [[ -n "${1:-}" ]]; then
     NEW=$(search "key = ${1:u}" 1 | jq -r "$ROWS_JQ")
   fi
 else
+  HR=$(headroom)
+  HR_OK=$?
   ENVQ=$(search "project = DEV AND labels in ($PIPELINE_LABELS) AND statusCategory != Done ORDER BY updated DESC" 50 \
     | jq -r --arg m "$AI_MARK" --argjson H "$(handled_json $ENVHANDLED)" "$HUMAN_JQ"' .issues[]
       | ((.fields.comment.comments // []) | map(select(envcmd)) | last) as $c
@@ -1549,6 +1579,24 @@ else
         echo "$K $R"
       fi
     done | head -$MAX)
+  if [[ -z "$NEW" && $HR_OK == 0 ]]; then
+    FILL_MAX=${FILL_MAX_WAITING:-3}
+    FW=$(search 'project = DEV AND labels = ai-filler AND labels not in (ai-fix, ai-mr) AND statusCategory != Done' $FILL_MAX | jq '.issues | length')
+    if (( FW >= FILL_MAX )); then
+      HR+=", filler: $FW waiting for you"
+    else
+      FK=$(search 'project = DEV AND labels = filler AND labels not in (triage) AND issuetype != Epic AND statusCategory = "To Do" ORDER BY rank ASC' 20 \
+        | jq -r '[.issues[] | select(any(.fields.labels[]; startswith("repo-")))][0].key // empty')
+      if [[ -z $FK ]]; then HR+=", filler: queue empty"
+      elif [[ -n "${TRIAGE_DRY:-}" ]]; then echo "  filler $FK: would take in ($HR)" >&2
+      elif jira PUT "/rest/api/2/issue/$FK" '{"update":{"labels":[{"remove":"filler"},{"add":"triage"},{"add":"ai-filler"}]}}' >/dev/null </dev/null; then
+        note $FK "filler taken in, analysis next tick ($HR)"
+        HR+=", filler: took $FK"
+      else
+        HR+=", filler: relabel $FK failed"
+      fi
+    fi
+  fi
   REPLY_LABELS=triaged GRILL_HOLD=""
   [[ -n "${GRILL:-}" ]] && REPLY_LABELS="triaged, needs-answer" GRILL_HOLD=" AND labels not in (needs-answer)"
   REPLIES=$(search "project = DEV AND labels in ($REPLY_LABELS) AND labels not in (ai-mr) AND statusCategory != Done AND (statusCategory = \"To Do\" OR labels = ai-fix)" 20 | awaiting_reply)
@@ -1600,7 +1648,7 @@ else
     done)
   fi
   DEPSCHECKED=($LOG_DIR/.deps-checked(Nmm-${DEPS_EVERY:-30}))
-  (( ${#DEPSCHECKED} )) || DEPS=deps
+  (( ${#DEPSCHECKED} )) || ! workhours || DEPS=deps
 fi
 
 LASTFAIL=($LOG_DIR/sentry-last.txt(Nmm-15))
@@ -1616,10 +1664,18 @@ WORK=$(
   emit new "$NEW"
   emit done "$DONE"
   emit deps "$DEPS"
-  if [[ -z "${1:-}" ]] && [[ "$(cat $LOG_DIR/sentry-today 2>/dev/null)" != "$(date +%F)" ]] && (( ! ${#LASTFAIL} )); then
+  if [[ -z "${1:-}" ]] && workhours && [[ "$(cat $LOG_DIR/sentry-today 2>/dev/null)" != "$(date +%F)" ]] && (( ! ${#LASTFAIL} )); then
     echo "sentry sentry"
   fi
 )
+if [[ -z "${1:-}" ]]; then
+  [[ -z "${TRIAGE_DRY:-}" ]] && print -r -- "$(date '+%a %H:%M') $HR" >$LOG_DIR/headroom.status
+  [[ -n "${TRIAGE_DRY:-}" ]] && echo "$HR"
+  if ! workhours && (( HR_OK )); then
+    WORK=$(grep '^done ' <<<$WORK)
+    echo "off-hours, $HR: LLM stages held"
+  fi
+fi
 TD=$EPOCHREALTIME
 dispatch <<<"$WORK"
 [[ -z "${1:-}" ]] && gate_all "$AIMR_JQL"
@@ -1638,7 +1694,7 @@ if [[ -s $NOTES ]] && mv $NOTES $SEND; then
   else
     cat $SEND >>$NOTES && rm -f $SEND
   fi
-elif (( ! SPAWNED && ! ${#RUNNING} )); then
+elif (( ! SPAWNED && ! ${#RUNNING} )) && workhours; then
   date '+%a %H:%M' >>$QUIET
   RECENT=($POSTED(Nmh-3))
   if (( ! ${#RECENT} )); then

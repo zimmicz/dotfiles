@@ -266,6 +266,9 @@ for key, label, span in (('five_hour', '5h', 5*3600), ('seven_day', '7d', 7*8640
 print(' · '.join(out))
 " 2>/dev/null)
 [[ -n "$rate_segment" ]] && rate_segment=" | ${rate_segment}"
+echo "$input" | jq -ce '.rate_limits | select(.five_hour.used_percentage != null or .seven_day.used_percentage != null) | {five: .five_hour.used_percentage, five_reset: .five_hour.resets_at, seven: .seven_day.used_percentage, seven_reset: .seven_day.resets_at}' 2>/dev/null \
+  | ~/dotfiles/bin/claude-usage-save statusline >/dev/null 2>&1 &
+disown 2>/dev/null
 
 # Function to calculate context breakdown and progress
 calculate_context() {
