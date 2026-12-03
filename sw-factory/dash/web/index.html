@@ -198,7 +198,27 @@ th.num{font:700 12px var(--sans)}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-top:16px;overflow:auto}
 .box h2{font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--fg2);margin:0 0 14px;border:0;padding:0}
 .box table{width:100%}
-#spare .spl{display:flex;gap:18px;margin:8px 0 4px}#spare .spp{display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center;margin:10px 0;padding:10px;border:1px solid var(--line2);border-radius:6px}#spare .spp.on{border-color:#4da6ff}#spare .spd{font:inherit;padding:4px 6px}#spare .spt{grid-column:1/-1;font:inherit;min-height:6em;padding:6px;resize:vertical}#spare .spp p{grid-column:1/-1;margin:0}#spare pre{white-space:pre-wrap;max-height:40vh;overflow:auto;margin:0}#spare h2 button{margin-left:10px}
+#spare>div{max-width:1100px}
+#spare .sph{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#spare .sph .seg{margin-left:0}
+#spare .sph .pills{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+#spare .why{margin:12px 0 0;color:var(--fg2);font-size:14px}
+#spare .bt{font:600 14px var(--sans);padding:6px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);color:var(--fg);cursor:pointer}
+#spare .bt:hover{border-color:var(--fg2)}
+#spare .bt.x{background:none;border-color:transparent;color:var(--dim)}
+#spare .bt.x:hover{color:var(--red);border-color:#ff5d5d66}
+#spare .box h2{display:flex;align-items:center;justify-content:space-between}
+#spare .spp{--c:var(--line2);background:var(--raised);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:14px 16px;margin-top:12px}
+#spare .spp.on{--c:var(--accent)}
+#spare .sptop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+#spare .sptop .nm{font-size:17px;font-weight:700}
+#spare .sptop .acts{margin-left:auto;display:flex;gap:6px}
+#spare .spd,#spare .spt{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line2);border-radius:9px;padding:8px 12px;font:14px var(--mono);outline:0}
+#spare .spd{margin-bottom:8px}
+#spare .spt{min-height:96px;line-height:1.55;resize:vertical}
+#spare .spd:focus,#spare .spt:focus{border-color:var(--accent)}
+#spare .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#spare pre{font:13px/1.5 var(--mono);color:var(--fg2);white-space:pre-wrap;max-height:40vh;overflow:auto;margin:0}
 #nav button,#nosprint td:nth-child(-n+3),#uifix td:nth-child(-n+7){white-space:nowrap}#nosprint tr[data-k],#uifix tr[data-k]{cursor:pointer}#nosprint tr.cur td,#uifix tr.cur td{background:#4da6ff24}
 .bars{display:flex;align-items:flex-end;gap:4px;height:170px;border-bottom:2px solid var(--line2);padding-top:6px}
 .bars div{flex:1;background:linear-gradient(180deg,var(--cyan),var(--blue));min-height:2px;border-radius:4px 4px 0 0}
@@ -513,10 +533,14 @@ async function renderUIFix(fetchIt) {
 }
 
 let sp = null
+const SP_WHY = {filler: 'Spare usage goes to Jira tickets labelled <b>filler</b>.', pet: 'Spare usage goes to the <b>active project</b> below. Filler is fully off.', off: 'Spare usage is not used.'}
 function spStatus() {
   if (!sp) return ''
-  const p = (sp.Projects || []).find(p => p.Dir === sp.Active)
-  return `<p><b>lane ${esc(sp.Lane)}</b> · ${esc(sp.Headroom || 'no headroom status yet')}</p><p class="${sp.Running ? 'c32' : 'dim'}">${sp.Running ? `pet run going since ${esc(sp.Since)} · ${esc(p ? p.Dir : '')}` : 'no pet run going'}</p>`
+  const h = sp.Headroom || '', u = h.replace(/^.*?usage /, '').split(',')[0]
+  return [
+    u && `<span class="pill ${/ full/.test(h) ? 'warn' : ''}" title="${esc(h)}">${esc(u)}${/ full/.test(h) ? '' : ' · headroom'}</span>`,
+    sp.Running ? `<span class="pill run" title="since ${esc(sp.Since)}">● pet run going</span>` : `<span class="pill">no pet run</span>`,
+  ].filter(Boolean).join('')
 }
 async function renderSpare(fetchIt, force) {
   const el = $('spare')
@@ -526,31 +550,39 @@ async function renderSpare(fetchIt, force) {
     sp = await r.json()
   }
   if (!force && $('spSt') && el.contains(document.activeElement)) { $('spSt').innerHTML = spStatus(); return }
-  const row = p => `<div class="spp${sp.Active === p.Dir && p.Dir ? ' on' : ''}"><input type="radio" name="spa" title="run this project in lane pet" ${sp.Active === p.Dir && p.Dir ? 'checked' : ''}><input class="spd" value="${esc(p.Dir)}" placeholder="~/dev/project" autocomplete="off"><button class="spx" title="remove from the list (repo and spare branch stay)">del</button><textarea class="spt" placeholder="Where the directions are and how to work, e.g. Direction: docs/rozhodnuti.md + top of docs/fronta.md. Log decisions to docs/postup.md.">${esc(p.Prompt)}</textarea><p class="dim">${!p.Dir ? 'new, type the folder' : !p.Exists ? 'not a git repo' : p.Last ? `spare: <b>${p.Ahead}</b> ahead of ${esc(p.Base)} · ${esc(p.Last)}` : 'no spare branch yet, the first run creates it'}</p></div>`
-  el.innerHTML = `<div class="box"><h2>Spare usage</h2><div id="spSt">${spStatus()}</div><div class="spl">${['filler', 'pet', 'off'].map(l => `<label><input type="radio" name="spl" value="${l}" ${sp.Lane === l ? 'checked' : ''}> ${l}</label>`).join('')}</div><p class="dim">filler = Jira filler tickets · pet = the checked project below, filler fully off · off = nothing on spare usage</p>
-<h2>Projects<button id="spAdd">+ add</button></h2>${(sp.Projects || []).map(row).join('') || '<p class="dim">none yet</p>'}</div>
-<div class="box"><h2>pet.log</h2><pre>${esc((sp.Log || []).join('\n')) || '<span class="dim">no run yet</span>'}</pre></div>`
+  const row = p => {
+    const on = !!p.Dir && sp.Active === p.Dir, nm = p.Dir ? p.Dir.replace(/\/+$/, '').split('/').pop() : 'new project'
+    const chips = !p.Dir ? '' : !p.Exists ? '<span class="chip c31">not a git repo</span>' : p.Last
+      ? `<span class="chip"><b>${p.Ahead}</b> commits ahead of ${esc(p.Base)}</span><span class="chip" title="last commit on spare">${esc(p.Last)}</span>`
+      : `<span class="chip">no <b>spare</b> branch yet · first run creates it from ${esc(p.Base || 'main')}</span>`
+    return `<div class="spp${on ? ' on' : ''}"><div class="sptop"><span class="nm">${esc(nm)}</span>${on ? '<span class="tag c34">active</span>' : ''}<span class="acts">${on || !p.Dir ? '' : '<button class="bt spa">Make active</button>'}<button class="bt x spx" title="remove from the list (repo and spare branch stay)">Remove</button></span></div>
+<input class="spd" value="${esc(p.Dir)}" placeholder="~/dev/project" autocomplete="off" spellcheck="false">
+<textarea class="spt" placeholder="Where the directions are and how to work, e.g. Direction: docs/rozhodnuti.md + top of docs/fronta.md. Log decisions to docs/postup.md." spellcheck="false">${esc(p.Prompt)}</textarea><div class="chips">${chips}</div></div>`
+  }
+  el.innerHTML = `<div><div class="box"><div class="sph"><div class="seg" id="spLane">${['filler', 'pet', 'off'].map(l => `<button data-l="${l}" class="${sp.Lane === l ? 'on' : ''}">${l}</button>`).join('')}</div><div class="pills" id="spSt">${spStatus()}</div></div><p class="why">${SP_WHY[sp.Lane] || ''}</p></div>
+<div class="box"><h2>Projects<button class="bt" id="spAdd">+ Add project</button></h2>${(sp.Projects || []).map(row).join('') || '<p class="dim">none yet</p>'}</div>
+<div class="box"><h2>pet.log</h2><pre>${esc((sp.Log || []).join('\n')) || '<span class="dim">no run yet</span>'}</pre></div></div>`
   const pre = el.querySelector('pre'); if (pre) pre.scrollTop = pre.scrollHeight
 }
-function spCollect() {
+function spCollect(lane, activeRow) {
   const rows = [...document.querySelectorAll('#spare .spp')].filter(d => d.querySelector('.spd').value.trim())
-  const act = rows.find(d => d.querySelector('input[name=spa]').checked)
-  return {Lane: (document.querySelector('#spare input[name=spl]:checked') || {}).value || 'filler', Active: act ? act.querySelector('.spd').value : '', Projects: rows.map(d => ({Dir: d.querySelector('.spd').value, Prompt: d.querySelector('.spt').value}))}
+  const act = activeRow || rows.find(d => d.classList.contains('on'))
+  return {Lane: lane || sp.Lane, Active: act ? act.querySelector('.spd').value : '', Projects: rows.map(d => ({Dir: d.querySelector('.spd').value, Prompt: d.querySelector('.spt').value}))}
 }
-async function spSave(force) {
-  const r = await fetch('/api/spare', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(spCollect())}).catch(() => null)
+async function spSave(force, lane, activeRow) {
+  const r = await fetch('/api/spare', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(spCollect(lane, activeRow))}).catch(() => null)
   if (!r || !r.ok) { say(r ? await r.text() : 'server unreachable', true); return renderSpare(true, true) }
   sp = await r.json(); say('spare saved')
   renderSpare(false, force)
 }
-$('spare').addEventListener('change', e => {
-  const t = e.target
-  if (t.name === 'spl' || t.name === 'spa') spSave(true)
-  else if (t.matches('.spd, .spt')) spSave(false)
-})
+$('spare').addEventListener('change', e => { if (e.target.matches('.spd, .spt')) spSave(false) })
 $('spare').addEventListener('click', e => {
-  if (e.target.id === 'spAdd') { sp.Projects = [...(sp.Projects || []), {Dir: '', Prompt: ''}]; renderSpare(false, true); const d = [...document.querySelectorAll('#spare .spd')].pop(); if (d) d.focus() }
-  else if (e.target.matches('.spx')) { e.target.closest('.spp').remove(); spSave(true) }
+  const t = e.target.closest('button')
+  if (!t) return
+  if (t.dataset.l) spSave(true, t.dataset.l)
+  else if (t.id === 'spAdd') { sp.Projects = [...(sp.Projects || []), {Dir: '', Prompt: ''}]; renderSpare(false, true); const d = [...document.querySelectorAll('#spare .spd')].pop(); if (d) d.focus() }
+  else if (t.matches('.spa')) spSave(true, null, t.closest('.spp'))
+  else if (t.matches('.spx')) { t.closest('.spp').remove(); spSave(true) }
 })
 function go(v) { view = v; render(); if (v === 'stats') renderStats(); if (v === 'nosprint') renderNoSprint(true); if (v === 'uifix') renderUIFix(true); if (v === 'overview') loadBody() }
 function select(k) { if (k === cur) return; cur = k; render(); if (view === 'overview') loadBody() }
