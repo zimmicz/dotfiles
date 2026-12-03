@@ -652,7 +652,7 @@ func retryAction(ls []string) (remove, add string) {
 	return "", ""
 }
 
-var phaseNames = map[string]string{"new": "analysing", "reply": "replying", "mr": "MR follow-up", "impl": "implementing", "rfix": "fixing review", "verify": "verifying", "review": "reviewing", "conflict": "rebasing", "done": "closing"}
+var phaseNames = map[string]string{"new": "analysing", "reply": "replying", "mr": "MR follow-up", "impl": "implementing", "rfix": "fixing review", "cifix": "fixing CI", "verify": "verifying", "review": "reviewing", "conflict": "rebasing", "done": "closing"}
 
 func parseUnits(out string) map[string]string {
 	m := map[string]string{}

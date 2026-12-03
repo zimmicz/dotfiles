@@ -3,14 +3,15 @@ name: cf-ticket-headless
 description: |
   Headless implementer of the sw-factory factory, run by factory-worker only
   (interactive work: /cf-ticket). Implements PLAN.md of a ticket labelled ai-fix
-  unattended: tests, lint, typecheck, /check-layout for UI changes (BE build/tests
+  unattended: scoped tests, lint, typecheck (full suites = MR pipeline), /check-layout for UI changes (BE build/tests
   not runnable locally → via MR pipeline), /code-review bug pass + acceptance
   criteria walk, draft MR without reviewers via /cf-mr --headless, one Czech Jira
   comment. Ticket labelled ai-mr (MR exists): answers new human Jira comments and
   MR notes by pushing to the existing MR. `--verify-fix <report>`: fixes failed
   holdout scenarios on the existing MR; a scenario that contradicts the ticket is
   only flagged (holdout-suspect), never edited. `--review-fix <report>`: fixes every
-  finding of the independent reviewer (cf-review) once. Plan says already fixed
+  finding of the independent reviewer (cf-review) once. `--ci-fix <pipeline url>`:
+  makes the red MR pipeline jobs green (fix or one job retry). Plan says already fixed
   elsewhere: links Duplicate, moves ticket to Done, no MR. Ticket labelled deps:
   starts from the dependabot branch, rebases onto develop, regenerates the lockfile.
 disable-model-invocation: true
@@ -18,7 +19,7 @@ disable-model-invocation: true
 
 # Implement a ticket, unattended
 
-Arguments: `<KEY> [--mr-notes-after <id>] [--verify-fix <report>] [--review-fix <report>]`
+Arguments: `<KEY> [--mr-notes-after <id>] [--verify-fix <report>] [--review-fix <report>] [--ci-fix <pipeline url>]`
 
 No user present: never ask, never wait, no checkpoints. The user approved `PLAN.md` and the holdout scenarios by adding label `ai-fix`. cwd = the ticket's worktree created by `cf-work` (`TICKET.md` and `PLAN.md` in its root).
 
@@ -46,13 +47,13 @@ A `Conversation compacted` notice mid-run → before the next step re-read this 
 5a. Diff touches UI files (`*.tsx`, `*.css`, stories) → `/check-layout` (Playwright MCP, headless; auth routes → log in per its step 5): screenshots at desktop + mobile, all states. UI is not verified until this passes; its verdict table and screenshot paths go to `/cf-mr` (`## MR body`, Evidence), which uploads the screenshots to the MR. Never skip it, nor the standards review, on an assumed blocker: the preview login works with the `.env` fe-automation creds.
 5b. New or changed E2E scenarios → run them locally: the repo's E2E command filtered to those scenarios, `CI=true TARGET=http://localhost:<this worktree's dev server port>`. E2E logs in by itself from `.env`, no logged-in browser needed.
 5c. Anything still unverified → list it in the MR description and the Jira comment with the exact error of the failed attempt. "Headless" / "no logged-in browser" / "will run in CI/preview" is never a reason.
-5d. **Build tool not in the shell allowlist** (BE: `./gradlew`, `mvn`) → CI is the build gate. Never ask to widen the allowlist, never bail for it. Only local static checks (read the diff, `git diff --check`). Commit in plan order (a pinning/characterization test first, then the change), push the branch, open the draft MR early (`/cf-mr --headless`). Poll the MR pipeline with `glab api projects/<id>/merge_requests/<iid>/pipelines` and the jobs of each child pipeline via `.../pipelines/<pid>/bridges` → downstream `.../pipelines/<child>/jobs`. Failed job → `glab api projects/<id>/jobs/<job>/trace`, fix, push. Max 3 red rounds, then bail out with the last failing trace excerpt. Green only when every job of the latest pipeline (check/test + lint) is green. A pinning test pushed first must be green on its own pipeline before the refactor commit is pushed.
+5d. **Build tool not in the shell allowlist** (BE: `./gradlew`, `mvn`) → CI is the build gate. Never ask to widen the allowlist, never bail for it. Only local static checks (read the diff, `git diff --check`). Commit in plan order (a pinning/characterization test first, then the change), push the branch, open the draft MR (`/cf-mr --headless`). Do not poll the pipeline (step 6a): a red pipeline comes back as the **CI fix** variant.
 5e. Glossary gate (glossary repos): search the added lines of `git diff origin/<base>...HEAD` and the added/renamed paths of `git diff --name-status -M origin/<base>...HEAD` for every `_Avoid_` word, case-insensitive, also inside kebab/camel/Pascal names. A hit in a name (path, symbol, test name, i18n key) or the MR title fails step 5 → rename per step 2b. A hit in a comment or UI copy → use the term too.
 
 ## Review
 
 6. `/code-review` on the diff (correctness bugs). Fix what it found, re-run step 5. Standards, spec, reuse and design are checked by the independent review after verify, not here. Then go through `### Acceptance criteria` in `PLAN.md` yourself: per row not marked `OUT`, the file:line of the diff that delivers it. A row with none is unfinished work: implement it, or Bail out; never ship it as a deviation.
-6a. CI is the full gate. Never run the full suites locally (`nr test`, `nr lint`, `nr typecheck`, `check:eslint` or project equivalents): the laptop is shared with other stages. After the first push (step 7, or the push of a variant), poll the MR pipeline and fix red jobs as in 5d: max 3 red rounds, then Bail out with the last failing trace excerpt. Green only when every job of the latest pipeline is green. The run ends only on a green pipeline.
+6a. CI is the full gate. Never run the full suites locally (`nr test`, `nr lint`, `nr typecheck`, `check:eslint` or project equivalents): the laptop is shared with other stages. Never wait for or poll the MR pipeline: push, finish the run. factory-worker watches the pipeline and starts the **CI fix** variant when it goes red.
 
 ## MR + comment
 
@@ -73,5 +74,7 @@ The worktree branch starts at the dependabot MR's branch (link in `TICKET.md`), 
 **Verify fix** — `--verify-fix <report>` in arguments (MR exists, the holdout verifier failed): skip steps 4 and 7. Read the report (failed scenarios, observed vs expected, screenshots) and the scenarios file. Fix the code on the existing branch so the failed scenarios pass — never edit the scenarios. Run steps 5–6 again, commit and push to the same branch (no new MR, no force-push). Post ONE Jira comment, same first line as step 8: which scenarios failed, what you changed. Scenario itself looks wrong (contradicts `PLAN.md` / ticket) → no code change for it, flag it per Inputs 2, name it in the comment. Fix the other failed scenarios as usual.
 
 **Review fix** — `--review-fix <report>` in arguments (MR exists, the independent reviewer `cf-review` found blocking issues): skip steps 4 and 7. Read the report. Fix EVERY finding on the existing branch, must-fix and should-fix alike (scope = the report); this is the only automatic fix round, whatever stays open goes to a human, so never skip a finding as "should-fix only" or "out of scope". A finding you disagree with after reading the code (contradicts `PLAN.md` / the ticket, or the failure cannot happen): no code change, say why in the Jira comment and reply in the reviewer's MR thread (🤖 prefix). Run steps 5–6 again, commit and push to the same branch (no new MR, no force-push). Post ONE Jira comment, same first line as step 8: per finding what you changed, or why not.
+
+**CI fix** — `--ci-fix <pipeline url>` in arguments (MR exists, its latest pipeline is red): skip steps 4, 5a, 5b, 6 and 7. Find the failed jobs: `glab api projects/<id>/pipelines/<pid>/jobs` and, per bridge in `.../pipelines/<pid>/bridges`, the downstream `.../pipelines/<child>/jobs`; read each failed job's `glab api projects/<id>/jobs/<job>/trace` (tail). Scope = make those jobs green, nothing else. Failure caused by the diff → fix it on the existing branch, run the step 5 scoped checks for the touched files, commit and push (no new MR, no force-push). Failure not caused by the diff (runner, network, registry, timeout, flaky test that also fails on `origin/develop`, deploy job) → no code change, retry that job once: `glab api -X POST projects/<id>/jobs/<job>/retry`. Never skip or delete a test, never add a lint suppression or `@ts-` directive, never loosen a CI rule to make a job green: such a fix → Bail out with the trace excerpt. Post ONE Jira comment, same first line as step 8: per failed job its name, cause (one line) and what you did (commit or retry).
 
 **Bail out** — no MR, just the Jira comment (step 8) explaining why — when: root cause in `PLAN.md` doesn't hold in the code, the fix needs scope beyond the plan, or step 5 can't go green (incl. 3 red CI rounds, 5d). Never push to develop/staging/production, never force-push, never merge or approve.

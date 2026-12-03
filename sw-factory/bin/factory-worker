@@ -619,6 +619,34 @@ verify_targets() {
   done
 }
 
+ci_red() {
+  local KEY=$1 R WT MR PID IID PIPE PI
+  for R in ${(s:,:)2}; do
+    WT=($REPOS/$R/.worktrees/${KEY}-*(N/[1]))
+    [[ -n "$WT" ]] || continue
+    MR=$(wt_mr $WT)
+    [[ -n "$MR" && "$(jq -r .sha <<<$MR)" == "$(git -C $WT rev-parse HEAD 2>/dev/null)" ]] || continue
+    PID=$(jq -r .project_id <<<$MR) IID=$(jq -r .iid <<<$MR)
+    PIPE=$(glab api "projects/$PID/merge_requests/$IID/pipelines" </dev/null | jq -c '.[0] // empty')
+    [[ "$(jq -r .status <<<$PIPE)" == failed ]] || continue
+    PI=$(jq -r .id <<<$PIPE)
+    if glab api "projects/$PID/pipelines/$PI/jobs?per_page=100" </dev/null | jq -e "$JOBS_GREEN_JQ" >/dev/null \
+      && ! glab api "projects/$PID/pipelines/$PI/bridges?per_page=100" </dev/null | jq -e 'any(.[]; .downstream_pipeline.status == "failed" and (.allow_failure | not))' >/dev/null; then
+      continue
+    fi
+    echo "$R $PI $(jq -r .web_url <<<$PIPE)"
+    return 0
+  done
+  return 1
+}
+
+cifix_due() {
+  local RED
+  RED=($(ci_red $1 $2)) || return 1
+  [[ "$(cat $LOG_DIR/$1.cifix-pipe 2>/dev/null)" == $RED[2] ]] && return 1
+  return 0
+}
+
 verify_blocker() {
   local F=$(mktemp) BR
   if [[ ! -f $HOLDOUT/$1.md ]]; then
@@ -1193,6 +1221,7 @@ stage_verify() {
   verify $KEY $REPO ui "$FAILED"
   RC=$?
   (( RC == 2 )) && return 2
+  rm -f $LOG_DIR/$KEY.cifix-count $LOG_DIR/$KEY.cifix-pipe
   stale_verify $KEY "$VH" && return 0
   if (( RC == 4 )) && blocked_retry $KEY $REPORT; then return 0; fi
   rm -f $LOG_DIR/$KEY.blocked-retry
@@ -1283,6 +1312,33 @@ stage_rfix() {
     4) relabel $KEY ai-review-retry ai-review-findings; note $KEY "review findings fixed, but the re-check still blocks, needs you: $MR" ;;
     *) relabel $KEY ai-review-retry ai-review-findings; note $KEY "re-check crashed or wrote no verdict, see \`$LOG_DIR/$KEY.log\`" ;;
   esac
+}
+
+stage_cifix() {
+  local KEY=$1 H0=$(wt_heads $1) RED N
+  has_label $KEY ai-fix-failed && { echo "  ai-fix-failed, skipped"; return 0 }
+  RED=($(ci_red $KEY $2 </dev/null)) || { echo "  pipeline no longer red, skipped"; return 0 }
+  N=$(<$LOG_DIR/$KEY.cifix-count 2>/dev/null || echo 0)
+  if (( N >= ${CIFIX_MAX:-3} )); then
+    echo $RED[2] >$LOG_DIR/$KEY.cifix-pipe
+    relabel $KEY "" ai-fix-failed; note $KEY "CI fix cap reached ($N rounds), pipeline still red, needs you: $RED[3]"
+    return 0
+  fi
+  echo $(( N + 1 )) >$LOG_DIR/$KEY.cifix-count
+  echo $RED[2] >$LOG_DIR/$KEY.cifix-pipe
+  implement $KEY $RED[1] "--ci-fix $RED[3]"
+  if limited; then
+    echo $N >$LOG_DIR/$KEY.cifix-count; rm -f $LOG_DIR/$KEY.cifix-pipe
+    return 0
+  fi
+  if [[ "$(wt_heads $KEY)" == "$H0" ]]; then
+    ci_red $KEY $2 >/dev/null </dev/null && { relabel $KEY "" ai-fix-failed; note $KEY "CI red, fix agent pushed nothing and retried nothing, needs you: $RED[3]"; return 0 }
+    info $KEY "CI fix round $(( N + 1 )): no code change, job retried: $RED[3]"
+    return 0
+  fi
+  env_push $KEY "$H0"
+  unverify $KEY
+  info $KEY "CI fix round $(( N + 1 )) pushed, pipeline re-runs: $RED[3]"
 }
 
 stage_env() {
@@ -1477,9 +1533,9 @@ fi
 zmodload zsh/datetime
 T0=$EPOCHREALTIME GLMODE=-
 
-stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; new|reply) echo triage ;; esac }
-stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
-stage_mem() { case $1 in impl|rfix) echo 7G ;; mr) echo 6G ;; new|reply|verify|conflict) echo 5G ;; review) echo 4G ;; *) echo 3G ;; esac }
+stage_class() { case $1 in impl|mr|verify|review) echo $1 ;; rfix) echo impl ;; cifix) echo mr ;; new|reply) echo triage ;; esac }
+stage_timeout() { case $1 in impl|mr|rfix|conflict|verify|env) echo 110min ;; cifix) echo 60min ;; review) echo 75min ;; done) echo 5min ;; *) echo 30min ;; esac }
+stage_mem() { case $1 in impl|rfix) echo 7G ;; mr|cifix) echo 6G ;; new|reply|verify|conflict) echo 5G ;; review) echo 4G ;; *) echo 3G ;; esac }
 
 RUNNING=(${(f)"$(systemctl --user list-units 'sw-factory-*' --state=active,activating,deactivating --plain --no-legend | awk '{print $1}')"})
 TAKEN=() SPAWNED=0
@@ -1547,7 +1603,7 @@ dispatch() {
   done
 }
 
-NEW="" IMPL="" REPLIES="" MR_REPLIES="" VERIFY="" DONE="" CONFLICT="" REVIEW="" RFIX="" DEPS="" ENVQ=""
+NEW="" IMPL="" REPLIES="" MR_REPLIES="" VERIFY="" DONE="" CONFLICT="" REVIEW="" RFIX="" CIFIX="" DEPS="" ENVQ=""
 if [[ -n "${1:-}" && "${2:-}" == --env ]]; then
   ENVQ=$(search "key = ${1:u}" 1 | jq -r --arg m "$AI_MARK" "$HUMAN_JQ"' .issues[] | ((.fields.comment.comments // []) | map(select(envcmd)) | last) as $c | select($c != null) | "env-\(.key) \(.key) \($c.id)"')
 elif [[ -n "${1:-}" ]]; then
@@ -1637,8 +1693,11 @@ else
   RFIX=$(aimr "$RFIX_JQ" | jq -r "$ROWS_JQ")
   REVIEW=$(aimr "$REVIEW_JQ" | jq -r "$REPOS_JQ" \
     | while read -r K R; do mr_targets $K $R >/dev/null </dev/null && echo "$K $R"; done)
+  CIFIX=$(aimr "$VERIFY_JQ and (any(. == \"ai-fix-failed\") | not)" | jq -r "$REPOS_JQ" \
+    | while read -r K R; do cifix_due $K $R </dev/null && echo "$K $R"; done)
   VERIFY=$(aimr "$VERIFY_JQ" | jq -r "$REPOS_JQ" \
     | while read -r K R; do
+      grep -q "^$K " <<<$CIFIX && continue
       if W=$(verify_blocker $K $R </dev/null); then stall_note $K "$W"; else rm -f $STALLED/$K.*(N); echo "$K $R"; fi
     done)
   for F in $LOG_DIR/*.env-req(N); do K=${${F:t}%.env-req}; ENVQ+=$'\n'"env-$K $K auto"; done
@@ -1666,6 +1725,7 @@ WORK=$(
   emit env "$ENVQ"
   emit mr "$MR_REPLIES"
   emit conflict "$CONFLICT"
+  emit cifix "$CIFIX"
   emit rfix "$RFIX"
   emit review "$REVIEW"
   emit verify "$VERIFY"
