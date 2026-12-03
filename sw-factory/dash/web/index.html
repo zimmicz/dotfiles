@@ -16,7 +16,7 @@ body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);display:fle
 a{color:var(--blue);text-decoration:none}
 a:hover{text-decoration:underline}
 kbd{font:600 12px var(--mono);background:var(--raised);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--fg)}
-.c31{color:var(--red)}.c32{color:var(--green)}.c33{color:var(--yellow)}.c34{color:var(--blue)}.c35{color:var(--magenta)}.c36{color:var(--cyan)}.c2,.c0,.c{color:var(--dim)}.dim{color:var(--dim)}
+.c31{color:var(--red)}.c32{color:var(--green)}.c33{color:var(--yellow)}.c34{color:var(--blue)}.c35{color:var(--magenta)}.c36{color:var(--cyan)}.c37{color:var(--orange)}.c2,.c0,.c{color:var(--dim)}.dim{color:var(--dim)}
 .tag{display:inline-block;font-weight:600;font-size:13px;line-height:1.5;padding:0 8px;border-radius:5px;background:color-mix(in srgb,currentColor 17%,transparent);white-space:nowrap}
 
 header{min-height:56px;flex:none;display:flex;gap:14px;align-items:center;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -325,6 +325,8 @@ const say = (s, err) => { $('status').textContent = s; $('status').className = e
 const ball = r => `<span class="ball ${esc(r.Ball)}">${esc(r.Ball === '-' ? 'parked' : r.Ball)}</span>`
 const stage = r => `<span class="tag c${r.Running ? 32 : esc(r.Color)}">${esc(r.Running ? r.Phase || r.Label : r.Label)}</span>`
 const deps = r => (r.Labels || []).includes('deps') ? '<span class="tag c35">deps</span> ' : ''
+const filler = r => (r.Labels || []).some(l => l === 'filler' || l === 'ai-filler')
+const lane = r => deps(r) + (filler(r) ? '<span class="tag c37">🧩 filler</span> ' : '')
 const icon = r => r.Running ? '<i class="dot"></i>' : esc(r.Icon)
 const envOf = r => ((r.Labels || []).find(l => l.startsWith('env-')) || '').slice(4)
 let seenLbl = {}, shown = ''
@@ -382,7 +384,7 @@ function render() {
   let h = '', g = -1
   for (const r of rows) {
     if (r.Group !== g) { g = r.Group; h += `<div class="grp ${GROUPS[g][1]}">${GROUPS[g][0]}<span>${g === 5 ? other : rows.filter(x => x.Group === g).length}</span></div>` }
-    h += `<div class="row${r.Key === cur ? ' cur' : ''}${isNew(r) ? ' new' : ''}" data-k="${esc(r.Key)}" title="${esc(r.Next)}"><span class="ic">${icon(r)}</span><span class="key">${esc(r.Key)}</span><span class="lbl">${stage(r)}</span><span class="age">${ago(r.Seen)}</span><span class="sum">${deps(r)}${esc(r.Summary || '(no jira ticket)')}</span></div>`
+    h += `<div class="row${r.Key === cur ? ' cur' : ''}${isNew(r) ? ' new' : ''}" data-k="${esc(r.Key)}" title="${esc(r.Next)}"><span class="ic">${icon(r)}</span><span class="key">${esc(r.Key)}</span><span class="lbl">${stage(r)}</span><span class="age">${ago(r.Seen)}</span><span class="sum">${lane(r)}${esc(r.Summary || '(no jira ticket)')}</span></div>`
   }
   if (!showOther && other && !query()) h += `<div class="grp c2">OTHER LOGS<span>${other} · z shows</span></div>`
   $('side').innerHTML = h || '<div class="grp c2">NOTHING MATCHES</div>'
@@ -393,7 +395,9 @@ function render() {
     `<span class="chip stage c${r.Running ? 32 : esc(r.Color)}">${icon(r)} ${esc(r.Running ? r.Phase || r.Label : r.Label)}</span>`,
     `<span class="chip"><b>$${r.Cost.toFixed(2)}</b></span>`,
     deps(r) && `<span class="chip stage c35">dependabot lane</span>`,
+    filler(r) && `<span class="chip stage c37">🧩 filler lane</span>`,
     r.Verdict && `<span class="chip stage ${r.Verdict === 'pass' ? 'c32' : 'c31'}">verify ${esc(r.Verdict)}</span>`,
+    r.ADR && `<span class="chip stage ${r.ADR.startsWith('CREATE') ? 'c35' : 'c2'}" title="${esc(r.ADR)}">ADR ${esc(r.ADR.startsWith('CREATE') ? 'create' : 'skip')}</span>`,
     `<span class="chip">${ago(r.Seen)} ago</span>`,
     r.JiraURL && `<a class="chip" href="${esc(r.JiraURL)}" target="_blank">Jira ↗</a>`,
     r.MR && `<a class="chip" href="${esc(r.MR)}" target="_blank">MR !${esc(r.MRIID)} ↗</a>`,
@@ -452,7 +456,7 @@ function renderBoard() {
   const rows = all().filter(r => r.Col && (!query() || (r.Key + ' ' + r.Summary).toLowerCase().includes(query())))
   $('board').innerHTML = S.Cols.map(c => {
     const rs = rows.filter(r => r.Col === c)
-    return `<div class="col" style="--c:var(--${COLC[c] || 'dim'})"><h3>${esc(c)}<span>${rs.length}</span></h3><div class="cards">${rs.map(r => `<div class="card ${esc(r.Ball)}${r.Key === cur ? ' cur' : ''}" data-k="${esc(r.Key)}"><div class="top"><b>${esc(r.Key)}</b><span>${icon(r)} ${stage(r)}</span></div><div class="s">${deps(r)}${esc(r.Summary)}</div><div class="n">${ball(r)}<span>${esc(r.Next)}</span><i>${ago(r.Seen)}</i></div></div>`).join('')}</div></div>`
+    return `<div class="col" style="--c:var(--${COLC[c] || 'dim'})"><h3>${esc(c)}<span>${rs.length}</span></h3><div class="cards">${rs.map(r => `<div class="card ${esc(r.Ball)}${r.Key === cur ? ' cur' : ''}" data-k="${esc(r.Key)}"><div class="top"><b>${esc(r.Key)}</b><span>${icon(r)} ${stage(r)}</span></div><div class="s">${lane(r)}${esc(r.Summary)}</div><div class="n">${ball(r)}<span>${esc(r.Next)}</span><i>${ago(r.Seen)}</i></div></div>`).join('')}</div></div>`
   }).join('')
 }
 
@@ -484,7 +488,7 @@ async function renderNoSprint(fetchIt) {
     ns = await r.json(); nsi = Math.min(nsi, Math.max(ns.length - 1, 0))
   }
   const catC = {new: 'c35', indeterminate: 'c34'}, upd = u => ago(Date.parse(u.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) / 1000)
-  el.innerHTML = `<div class="box"><h2>Assigned to me · no sprint or future sprint · ${ns.length}</h2><table><tr><th>ticket</th><th>status</th><th>sprint</th><th>summary</th><th>labels</th><th class="num">updated</th></tr>${ns.map((i, n) => `<tr class="${n === nsi ? 'cur' : ''}" data-k="${esc(i.Key)}"><td><b class="key">${esc(i.Key)}</b></td><td><span class="tag ${catC[i.Fields.Status.StatusCategory.Key] || 'c2'}">${esc(i.Fields.Status.Name)}</span></td><td class="c36">${esc((i.Fields.customfield_10007 || []).filter(s => s.State === 'future').map(s => s.Name).join(', '))}</td><td>${esc(i.Fields.Summary)}</td><td class="dim">${esc((i.Fields.Labels || []).join(', '))}</td><td class="num">${upd(i.Fields.Updated)}</td></tr>`).join('')}</table>${ns.length ? '' : '<p class="dim">nothing</p>'}</div>`
+  el.innerHTML = `<div class="box"><h2>Assigned to me · no sprint or future sprint · ${ns.length}</h2><table><tr><th>ticket</th><th>status</th><th>sprint</th><th>summary</th><th>labels</th><th class="num">updated</th></tr>${ns.map((i, n) => `<tr class="${n === nsi ? 'cur' : ''}" data-k="${esc(i.Key)}"><td><b class="key">${esc(i.Key)}</b></td><td><span class="tag ${catC[i.Fields.Status.StatusCategory.Key] || 'c2'}">${esc(i.Fields.Status.Name)}</span></td><td class="c36">${esc((i.Fields.customfield_10007 || []).filter(s => s.State === 'future').map(s => s.Name).join(', '))}</td><td>${lane({ Labels: i.Fields.Labels })}${esc(i.Fields.Summary)}</td><td class="dim">${esc((i.Fields.Labels || []).join(', '))}</td><td class="num">${upd(i.Fields.Updated)}</td></tr>`).join('')}</table>${ns.length ? '' : '<p class="dim">nothing</p>'}</div>`
   const c = el.querySelector('tr.cur'); if (c) c.scrollIntoView({block: 'nearest'})
 }
 
