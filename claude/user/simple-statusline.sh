@@ -243,6 +243,30 @@ cwd = data.get('cwd', '')
 print(f'{model}|{transcript}|{cwd}')
 ")
 
+rate_segment=$(echo "$input" | python3 -c "
+import sys, json, time
+d = json.load(sys.stdin).get('rate_limits') or {}
+now = time.time()
+out = []
+for key, label, span in (('five_hour', '5h', 5*3600), ('seven_day', '7d', 7*86400)):
+    w = d.get(key)
+    if not w or w.get('used_percentage') is None or not w.get('resets_at'):
+        continue
+    used = float(w['used_percentage'])
+    left = max(0, w['resets_at'] - now)
+    elapsed = min(1, max(0, 1 - left / span))
+    h, m = int(left // 3600), int(left % 3600 // 60)
+    eta = f'{h // 24}d{h % 24}h' if h >= 24 else f'{h}h{m:02d}m'
+    if elapsed < 0.05:
+        out.append(f'\033[38;5;250m{label} {used:.0f}% ({eta})\033[0m')
+        continue
+    proj = used / elapsed
+    color = '\033[38;5;220m' if proj < 80 else ('\033[38;5;114m' if proj <= 105 else '\033[38;5;203m')
+    out.append(f'{color}{label} {used:.0f}%→{proj:.0f}%\033[38;5;245m ({eta})\033[0m')
+print(' · '.join(out))
+" 2>/dev/null)
+[[ -n "$rate_segment" ]] && rate_segment=" | ${rate_segment}"
+
 # Function to calculate context breakdown and progress
 calculate_context() {
     # Determine usable context limit
@@ -303,7 +327,7 @@ except Exception as e:
         if [[ "$total_tokens" == "0" ]]; then
             model_color=$(get_model_color "$model_name")
             suffix=$(get_cwd_suffix "$cwd")
-            echo -e "${model_color}$(center_text "$model_name")\033[0m \033[38;5;250mcontext size N/A${suffix}\033[0m"
+            echo -e "${model_color}$(center_text "$model_name")\033[0m \033[38;5;250mcontext size N/A${suffix}\033[0m${rate_segment}"
             return
         fi
 
@@ -341,7 +365,7 @@ except Exception as e:
     progress_bar+="${reset}${text_color} ${progress_pct_int}% (${formatted_tokens}/${formatted_limit})"
     progress_bar+="$(get_cwd_suffix "$cwd")"
 
-    echo -e "$progress_bar"
+    echo -e "${progress_bar}${rate_segment}"
 }
 
 # Output just the context information
