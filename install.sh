@@ -57,6 +57,7 @@ ln -sf ${DOTFILES_DIR}/vifm/vifmrc ${CONFIG_DIR}/vifm/vifmrc
 ln -sf ${DOTFILES_DIR}/dunst/dunstrc ${CONFIG_DIR}/dunst/dunstrc
 mkdir -p ${CONFIG_DIR}/autorandr
 ln -sf ${DOTFILES_DIR}/autorandr/postswitch ${CONFIG_DIR}/autorandr/postswitch
+for p in docked docked-igpu mobile mobile-igpu; do [ -d ${DOTFILES_DIR}/autorandr/$p ] && ln -sfn ${DOTFILES_DIR}/autorandr/$p ${CONFIG_DIR}/autorandr/$p; done
 
 ln -sf ${DOTFILES_DIR}/redshift.conf ${CONFIG_DIR}/redshift.conf
 
