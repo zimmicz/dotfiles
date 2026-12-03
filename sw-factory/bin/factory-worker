@@ -1105,7 +1105,7 @@ ROWS_JQ='.issues[] | "\(.key) \((.fields.labels | map(select(startswith("repo-")
 REPOS_JQ='.issues[] | "\(.key) \(.fields.labels | map(select(startswith("repo-")) | ltrimstr("repo-")) | sort_by(. != "cf-farm-frontend") | join(","))"'
 RFIX_JQ='any(. == "ai-review-retry")'
 REVIEW_JQ='any(. == "ai-verified") and (any(IN("ai-reviewed", "ai-review-retry", "ai-review-findings")) | not)'
-VERIFY_JQ='any(IN("ai-verified", "ai-verify-failed", "ai-review-retry")) | not'
+VERIFY_JQ='(any(IN("ai-verified", "ai-verify-failed", "ai-review-retry")) | not)'
 PIPE_STATE_JQ='def busy: IN("created", "pending", "running", "preparing", "waiting_for_resource", "scheduled", "canceling");
   def red: any(.status, .downstream_pipeline.status; IN("failed", "canceled")) and (.allow_failure | not);
   if any($j[], $b[]; (.status | busy) or ((.downstream_pipeline.status // "") | busy)) then "running"
