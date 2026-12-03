@@ -243,17 +243,20 @@ cwd = data.get('cwd', '')
 print(f'{model}|{transcript}|{cwd}')
 ")
 
-rate_segment=$(echo "$input" | python3 -c "
+usage_file=${CLAUDE_USAGE_FILE:-$HOME/.local/state/claude-usage.json}
+echo "$input" | jq -ce '.rate_limits | select(.five_hour.used_percentage != null or .seven_day.used_percentage != null) | {five: .five_hour.used_percentage, five_reset: .five_hour.resets_at, seven: .seven_day.used_percentage, seven_reset: .seven_day.resets_at}' 2>/dev/null \
+  | ~/dotfiles/bin/claude-usage-save statusline >/dev/null 2>&1
+rate_segment=$(cat "$usage_file" 2>/dev/null | python3 -c "
 import sys, json, time
-d = json.load(sys.stdin).get('rate_limits') or {}
+d = json.load(sys.stdin) or {}
 now = time.time()
 out = []
-for key, label, span in (('five_hour', '5h', 5*3600), ('seven_day', '7d', 7*86400)):
-    w = d.get(key)
-    if not w or w.get('used_percentage') is None or not w.get('resets_at'):
+for key, label, span in (('five', '5h', 5*3600), ('seven', '7d', 7*86400)):
+    used, reset = d.get(key), d.get(key + '_reset')
+    if used is None or not reset or reset <= now:
         continue
-    used = float(w['used_percentage'])
-    left = max(0, w['resets_at'] - now)
+    used = float(used)
+    left = reset - now
     elapsed = min(1, max(0, 1 - left / span))
     h, m = int(left // 3600), int(left % 3600 // 60)
     eta = f'{h // 24}d{h % 24}h' if h >= 24 else f'{h}h{m:02d}m'
@@ -266,9 +269,6 @@ for key, label, span in (('five_hour', '5h', 5*3600), ('seven_day', '7d', 7*8640
 print(' · '.join(out))
 " 2>/dev/null)
 [[ -n "$rate_segment" ]] && rate_segment=" | ${rate_segment}"
-echo "$input" | jq -ce '.rate_limits | select(.five_hour.used_percentage != null or .seven_day.used_percentage != null) | {five: .five_hour.used_percentage, five_reset: .five_hour.resets_at, seven: .seven_day.used_percentage, seven_reset: .seven_day.resets_at}' 2>/dev/null \
-  | ~/dotfiles/bin/claude-usage-save statusline >/dev/null 2>&1 &
-disown 2>/dev/null
 
 # Function to calculate context breakdown and progress
 calculate_context() {
