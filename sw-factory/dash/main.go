@@ -491,6 +491,7 @@ var wikiRules = []struct {
 	{regexp.MustCompile(`\{(code|noformat)(:[^}]*)?\}`), "\n```\n"},
 	{regexp.MustCompile(`\[([^|\]\n]+)\|([^\]\n]+)\]`), "[$1]($2)"},
 	{regexp.MustCompile(`(?m)^\*\* `), "  - "},
+	{regexp.MustCompile(`(?m)^#\* `), "   - "},
 	{regexp.MustCompile(`(^|[\s(])\*([^*\s][^*\n]*?)\*`), "$1**$2**"},
 	{regexp.MustCompile(`(?m)^h([1-6])\. *`), "\x00$1"},
 }

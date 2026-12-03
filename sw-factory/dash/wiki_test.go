@@ -9,3 +9,11 @@ func TestNumberLists(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestNestedOptions(t *testing.T) {
+	in := "# *Otázka?* kontext\n#* A: jedna\n#* *B: dvě* — proč\n# *Druhá?*\n#* *ano*\n#* ne"
+	want := "1. **Otázka?** kontext\n   - A: jedna\n   - **B: dvě** — proč\n2. **Druhá?**\n   - **ano**\n   - ne"
+	if got := wikiToMD(in); got != want {
+		t.Fatalf("got %q", got)
+	}
+}
