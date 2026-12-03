@@ -34,7 +34,7 @@ You did not find these issues and you did not write the code. Each lens was told
       - Fix: <direction, one line>
    ```
    Then `## refuted` with one line per dropped finding: `- [<lens>] <title>: <why, one clause>`. Keep `Rule candidate:` lines of kept findings.
-7. Post ONE MR note on the first repo's MR (cwd = its worktree): `glab mr note <iid> -m "<text>"`, listing the other repos' MRs it covered, English, first line = EN 🤖 prefix from `~/.claude/my-voice.md` "Posted by Claude", then `**Independent review: <clean|minor|blocking>**`, one count line (`2 must-fix, 1 should-fix`), `**Needs attention**` with one bullet per must-fix, `- 🚫 **<file>:<line>** <title>: <failure / rule / existing code>. <fix direction>`, should-fix as `- ⚠️ …` in the same shape. Clean: `No findings.` Each bullet max 2 lines. No refuted list in the note.
+7. Post ONE MR note on the first repo's MR (cwd = its worktree): `glab mr note <iid> -m "<text>"`, listing the other repos' MRs it covered, English, first line = EN 🤖 prefix from `~/.claude/my-voice.md` "Posted by Claude", then `**Independent review: <clean|minor|blocking>**`, one count line (`2 must-fix, 1 should-fix`), `**Needs attention**` with one numbered item per must-fix, `1. 🚫 **<file>:<line>** <title>: <failure / rule / existing code>. <fix direction>`, should-fix as `N. ⚠️ …` in the same shape. Numbers continue across must-fix and should-fix (1, 2, 3 …), do not restart at 1. Clean: `No findings.` Each bullet max 2 lines. No refuted list in the note.
 
 ## Rules
 

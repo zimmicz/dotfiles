@@ -33,7 +33,7 @@ You are the reviewer, not the implementer. You did not write this code and must 
       - Fix: <direction, one line>
    ```
    A convention finding carries `- Rule: <file> "<rule text>"` in place of `- Failure:`.
-7. Post ONE MR note on the first repo's MR (cwd = its worktree): `glab mr note <iid> -m "<text>"`, listing the other repos' MRs it covered, English, first line = EN 🤖 prefix from `~/.claude/my-voice.md` "Posted by Claude", then the body, built to be skimmed: `**Independent review: <clean|minor|blocking>**`, one count line (`2 must-fix, 1 should-fix`), `**Needs attention**` with one bullet per must-fix, `- 🚫 **<file>:<line>** <title>: <failure scenario>. <fix direction>`, should-fix as `- ⚠️ …` in the same shape. Clean: `No findings.` instead. Each bullet max 2 lines.
+7. Post ONE MR note on the first repo's MR (cwd = its worktree): `glab mr note <iid> -m "<text>"`, listing the other repos' MRs it covered, English, first line = EN 🤖 prefix from `~/.claude/my-voice.md` "Posted by Claude", then the body, built to be skimmed: `**Independent review: <clean|minor|blocking>**`, one count line (`2 must-fix, 1 should-fix`), `**Needs attention**` with one numbered item per must-fix, `1. 🚫 **<file>:<line>** <title>: <failure scenario>. <fix direction>`, should-fix as `N. ⚠️ …` in the same shape. Numbers continue across must-fix and should-fix (1, 2, 3 …), do not restart at 1. Clean: `No findings.` instead. Each bullet max 2 lines.
 
 ## Incremental re-check (`prior=<abs path>.md since=<worktree>@<sha>[,…]` in arguments)
 

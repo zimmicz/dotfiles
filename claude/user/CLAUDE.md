@@ -4,6 +4,7 @@
 - Do not use memory as a way of storing knowledge. Use local files instead. If there is no file yet, create it.
 - Skills, CLAUDE.md, agent prompts in English → write in Simplified Technical English (ASD-STE100).
 - When writing code, do not add any comments. Just write the code.
+- Lists the user can reply to (findings, options, questions, review notes) → numbered 1., 2., … Numbers continue across sections. Do not restart at 1.
 - When I correct you (wrong tool, wrong approach, "no", "stop", "I told you"), append one terse bullet before continuing: global habit → `~/.claude/LEARNED.md` under `## Learned`; repo-specific → `<repo>/CLAUDE.local.md` under `## Learned`. Skip if already covered.
 
 @LEARNED.md
