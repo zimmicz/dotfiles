@@ -31,6 +31,7 @@ TRIAGE_SETTINGS=$(jq -c '. + {disabledMcpjsonServers: ["playwright-test","sentry
 NO_SHIP="Bash(git push:*) Bash(git commit:*) Bash(git reset --hard:*) Bash(glab mr merge:*) Bash(glab mr approve:*)"
 NO_REPO_WRITE="Edit(/$REPOS/**) Write(/$REPOS/**)"
 export MCP_TIMEOUT=${MCP_TIMEOUT:-120000}
+export BROWSER=none
 PW_ARGS='["--prefer-offline","-y","@playwright/mcp@0.0.83","--headless","--executable-path","/usr/bin/chromium","--caps","devtools","--secrets","'"$HOME"'/.config/cleverfarm/e2e.env"]'
 
 mcp_config() {
