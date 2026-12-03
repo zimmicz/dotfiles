@@ -46,3 +46,4 @@ Auto-generated nightly by ~/.claude/scripts/nightly-reflection.sh (global lesson
 - Drafts: never ask approval for a draft not printed. "edit draft" → write to file, wait, re-read, use user version verbatim, fold style deltas into ~/.claude/my-voice.md.
 - /code-review output: every finding needs concrete verified repro steps.
 - Correction-logging (LEARNED/CLAUDE.local.md) → only after user confirms the correction stands; still debating → no note.
+- Odd phrase in my reading (likely voice typing) → consider homophones ("I want you" = "I want UI") + confirm before designing around it.
