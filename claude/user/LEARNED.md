@@ -12,7 +12,7 @@ Auto-generated nightly by ~/.claude/scripts/nightly-reflection.sh (global lesson
 - Example question inside a design talk = spec of the interface, not a request to answer it now.
 - Pace: AFK batches / numbered lists → do the subset user picks, pause for explicit continue. Risky multi-spot fixes / per-screen decisions → one at a time, user verifies. Grill/plan Qs and recommendations → ONE per message (user reads on phone). "what next?" after a milestone = question → list options, wait; never kick off factory runs or label tickets on my own.
 - Multi-part user msg → answer EVERY part before moving on.
-- Holdout scenarios requested/revised → print the full set word for word (every Given/When/Then), never "unchanged"/"same as before"/diff-only. User: "I don't get them word by word … that's not enough for me".
+- Holdout scenarios requested/revised → print the full set word for word (every Given/When/Then), never "unchanged"/"same as before"/diff-only.
 - Explanations, grill Qs, learning plans → concrete worked example (state before/after) + WHY each step, tied to end goal.
 - Numbers I produce → derive from spec/data or sanity-check vs real-world magnitudes.
 - Efficiency/cost/context change → ship before/after measurement in same go (cutover = commit time, medians + p90, wired into the existing stats job). Perf: latencies only from prod Sentry; nightly → FE-side numbers only (bundle, blocking scripts, long tasks).
