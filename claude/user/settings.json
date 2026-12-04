@@ -27,7 +27,25 @@
   },
   "model": "opus",
   "skillOverrides": {
-    "cf-feedback": "off"
+    "cf-feedback": "off",
+    "cf-tickets": "off",
+    "slack:block-kit": "off",
+    "slack:create-slack-app": "off",
+    "slack:deploy-slack-app": "off",
+    "slack:slack-api": "off",
+    "slack:slack-cli": "off",
+    "slack:slack-docs": "off",
+    "slack:test-slack-app": "off",
+    "slack:channel-digest": "off",
+    "slack:draft-announcement": "off",
+    "slack:find-discussions": "off",
+    "slack:standup": "off",
+    "slack:summarize-channel": "off",
+    "cowork-plugin-management:cowork-plugin-customizer": "off",
+    "cowork-plugin-management:create-cowork-plugin": "off",
+    "anthropic-skills:artifact-emulator": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:grill-me": "off"
   },
   "deniedMcpServers": [
     {
@@ -247,7 +265,7 @@
     "cf-cc@cleverfarm": true,
     "cf-cli-skill@cleverfarm": false,
     "cf-dyn-env@cleverfarm": true,
-    "cf-investigator@cleverfarm": true,
+    "cf-investigator@cleverfarm": false,
     "cf-kb@cleverfarm": true,
     "cf-planning@cleverfarm": false,
     "cf-release@cleverfarm": false,
