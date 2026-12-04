@@ -28,6 +28,39 @@ Goal: can they coexist, does a routing rule beat either alone.
 - Home: `~/work/cleverfarm/agents/ctx-bench/`
 - Reference method: codegraph README benchmarks (CLI blocked in both arms, 26/28 control runs contaminated without it)
 
+### Result 2026-12-04 (90 runs, sonnet, `~/work/cleverfarm/agents/ctx-bench`, `zsh report.sh`)
+
+| Arm | mean score | sum cost | startup ctx | med tools | med peak ctx | fix1 pass |
+| --- | --- | --- | --- | --- | --- | --- |
+| A none | 0.88 | $2.84 | 29.3k | 6 | 40k | 1/3 |
+| B lean-ctx | 0.94 | $2.76 | 32.6k | 11 | 46k | 2/3 |
+| C codegraph | 0.89 | $3.13 | 31.4k | 5 | 54k | 1/3 |
+| D both + rule | 0.94 | $2.71 | 34.7k | 6 | 50k | 2/3 |
+| E both + hook | 0.99 | $2.92 | 38.6k | 5 | 54k | 3/3 |
+
+- Score spread comes only from fix1; fix2 + 4 read tasks pass in every arm (too easy, no signal). n=3 → fix1 differences are noise-level
+- Cost spread ±8%, no clear winner. Coexistence OK: no conflicts, D/E use both tools
+- codegraph cuts tool calls on flow tasks (flow1: C 2, A 4, B 12) but raises peak ctx (+8–14k)
+- E prompt hook: +3.9k startup vs D
+- Bench caveat: lean-ctx Bash rewrite (`/home/zimmi/.local/bin/lean-ctx -c …`) not matched by `Bash(lean-ctx:*)` → some vitest runs denied in B/D/E; no isolation probe was run
+- Next if wanted: harder read tasks (multi-hop, ~0.5 baseline score), n=5 on fix tasks
+
+### Round 2 2026-12-04 (120 runs, `results2/`, tasks fix1, fix3-5, hflow1-2, himpact1-2)
+
+| Arm | fix pass | read score | cost | med peak ctx |
+| --- | --- | --- | --- | --- |
+| A none | 10/12 | 95% | $4.39 | 46k |
+| B lean-ctx | 8/12 | 96% | $5.05 | 52k |
+| C codegraph | 10/12 | 96% | $5.39 | 59k |
+| D both + rule | 7/12 | 97% | $5.21 | 60k |
+| E both + hook | 10/12 | 98% | $5.48 | 61k |
+
+- Plain tools (A): same correctness as C/E, 15-25% cheaper, lowest context. lean-ctx arms (B, D) fix fewer bugs
+- fix1 both rounds: E 6/6, others 2-3/6 (only stable signal for E)
+- Hard read tasks still at ceiling (95-98%) → reading is not where the tools differ
+- Why codegraph does not pay off here: `codegraph_explore` result avg 25k chars (Read 3k, Grep 2.3k) stays in context; agents still re-check with Grep/Bash after it; 11 of 237 file blocks are `app/generated/api/*`. Matches README note (+80% residual context; savings only when the baseline needs 28-43 calls, even at 7) and codegraph issue #1700 (baseline with CLAUDE.md rules: calls −2/task, cost +$0.13/task, explore ~21.7k chars vs ~4.6k bounded Read). Knobs: `maxFiles` param on explore, `deprioritize` in `codegraph.json`, `alwaysLoad`, routing heuristic: identifier/flow/concept → explore, string literal/flag → Grep
+- Isolation leak: probe shows user CLAUDE.md (CodeGraph/LeanCTX rules) loaded in every arm, also in round 1; `--setting-sources project,local` does not drop it. Leak pushes A toward tools it does not have → A result is conservative
+
 ## lean-ctx accounting (inspected 2026-11-30)
 
 - Report read `~/.local/state/lean-ctx/events.jsonl`, frozen since 2026-11-21 (3.12 upgrade) → fixed: `~/.local/share/lean-ctx/metering.jsonl`
@@ -68,4 +101,4 @@ Startup tokens before (14 days to 2026-12-03, `scripts/startup-compare.sh 2026-1
 - [x] Cleanup: old lean-ctx/rtk hooks, RTK.md, settings.json.bak-doctor, .ponytail-active, slack 1.4.1 + ralph-loop cache; ponytail + ralph-loop uninstalled; FE `settings.local.json` allow 60 → 1 (`.bak` next to it)
 - Kept on purpose: Atlassian MCP (Confluence reads, cf-mr, cf-eod worklogs), Notion, Meetings, Data, mattpocock-skills whole (`skillOverrides` does not apply to plugin skills)
 - [ ] After-measurement ≥ 2026-12-11: `scripts/startup-compare.sh 2026-12-04 14`, add after column here
-- [ ] Benchmark lean-ctx vs codegraph (section above): run after this audit, user asked 2026-12-04
+- [x] Benchmark lean-ctx vs codegraph: run 2026-12-04, inconclusive (see Result above)

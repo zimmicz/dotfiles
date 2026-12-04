@@ -16,13 +16,9 @@
       "mcp__plugin_slack_slack__slack_read_thread",
       "mcp__plugin_slack_slack__slack_read_channel",
       "mcp__plugin_slack_slack__slack_search_public",
-      "mcp__codegraph__*",
       "mcp__lean-ctx"
     ],
-    "deny": [
-      "Grep",
-      "Glob"
-    ],
+    "deny": ["Grep", "Glob"],
     "defaultMode": "auto"
   },
   "model": "opus",
@@ -237,14 +233,6 @@
     ],
     "UserPromptSubmit": [
       {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "codegraph prompt-hook"
-          }
-        ]
-      },
-      {
         "matcher": ".*",
         "hooks": [
           {
@@ -316,11 +304,7 @@
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
   "autoMode": {
-    "allow": [
-      "$defaults",
-      "Bash(glab mr view:*)",
-      "Bash(jira issue view:*)"
-    ],
+    "allow": ["$defaults", "Bash(glab mr view:*)", "Bash(jira issue view:*)"],
     "soft_deny": [
       "$defaults",
       "Bash(terraform apply:*) in */terraform/prod/*",
@@ -350,7 +334,7 @@
       "### User-specific",
       "**Primary use of Claude Code**: software development",
       "**Trusted repo**: This folder (/home/zimmi/work/cleverfarm/repos) — no git remotes configured; holds CleverFarm (cf-*) and CleverAnalytics (can-*) repos plus cf-knowledge-base",
-      "**Org-specific CLIs**: `glab` (GitLab CLI, preferred over `gh` per project CLAUDE.md), `jira` CLI, `lean-ctx` / `ctx_*` MCP tools, `codegraph` CLI"
+      "**Org-specific CLIs**: `glab` (GitLab CLI, preferred over `gh` per project CLAUDE.md), `jira` CLI, `lean-ctx` / `ctx_*` MCP tools"
     ]
   }
 }

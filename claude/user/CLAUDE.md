@@ -19,19 +19,6 @@
 
 - At the end of each plan, give me a list of unresolved tasks questions to answer, if any. Make the questions extremely concise. Sacrificec grammar for the sake of concision.
 
-<!-- CODEGRAPH_START -->
-
-## CodeGraph
-
-Repo is indexed when `.codegraph/` exists in it or in a parent dir (worktrees fall back to the main repo index). Not indexed → skip CodeGraph; indexing is the user's decision (`cg-enable <path>`).
-
-In indexed repos, CodeGraph is the primary tool: use it BEFORE grep/find/reading files, and over `ctx_callgraph` for callers/callees/impact.
-
-- **MCP** `codegraph_explore` (deferred → load via tool search). Registered per path by `cg-enable` / `cf-work`.
-- **Shell** when MCP absent: `codegraph explore "<symbols or question>"`, same output.
-
-<!-- CODEGRAPH_END -->
-
 <!-- lean-ctx -->
 <!-- lean-ctx-claude-v13 -->
 ## LeanCTX
