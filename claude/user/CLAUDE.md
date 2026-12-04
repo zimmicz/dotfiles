@@ -1,5 +1,4 @@
 - In all interactions and commit messages, be extremely concise and sacrifice grammar for the sake of concision.
-- Use caveman mode for all responses.
 - Chat language = language of my message (Czech → Czech, English → English).
 - Do not use memory as a way of storing knowledge. Use local files instead. If there is no file yet, create it.
 - Skills, CLAUDE.md, agent prompts in English → write in Simplified Technical English (ASD-STE100).
@@ -35,21 +34,7 @@ In indexed repos, CodeGraph is the primary tool: use it BEFORE grep/find/reading
 
 <!-- lean-ctx -->
 <!-- lean-ctx-claude-v13 -->
-## LeanCTX (lean-ctx) — Context Gateway for AI agents
+## LeanCTX
 
-Native Grep/Glob are denied by policy. Prefer `ctx_*` MCP tools for project work:
-- `ctx_read` for task-relevant exploration (cached structural views)
-- `ctx_shell` for shell commands (command-specific output shaping)
-- `ctx_search` instead of Grep/rg (compact results)
-- `ctx_tree` instead of ls/find (compact directory maps)
-- `ctx_glob` instead of Glob (file pattern matching)
-- Project edits: `ctx_read` the region (`symbol=`/`lines:N-M`) → `ctx_patch` replace_unique; `anchored:N-M` for line+hash ops; `op=create` for new files; relative paths.
-
-Native `Read` is reserved for the edit gate (read-before-write); explore with `ctx_read`.
-Claude auto memory (`~/.claude/projects/<slug>/memory/` — MEMORY.md and topic
-files) uses native Read/Edit internally; do NOT call MCP `resources/read` with
-file:// URIs (lean-ctx resources are `lean-ctx://context/*` only). Native Delete is fine.
-
-Read modes: anchored (edit), full (verbatim), map (overview), signatures (API), diff (post-edit), lines:N-M (range), auto.
-Details live in the `lean-ctx` skill (loads on demand — keep this file lean).
+Native Grep/Glob are denied. Explore with `ctx_*` tools (routing: lean-ctx MCP instructions; details: `lean-ctx` skill). Native `Read` only as edit gate.
 <!-- /lean-ctx -->
