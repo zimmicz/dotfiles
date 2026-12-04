@@ -807,11 +807,12 @@ gate_sync() {
     (( ${#HP} == 2 )) || { [[ -n "${GATE_VERBOSE:-}" ]] && echo "$KEY $R !$IID: no head pipeline"; continue }
     CUR=$(glab api "projects/$PID/repository/commits/${HP[2]}/statuses?name=cf-factory" </dev/null | jq -r 'max_by(.id) | .status // "none"')
     read -r WANT DESC <<<$(gate_state "$3" "$(jq -r '.labels | join(" ")' <<<$MR)")
-    MSG="$KEY $R !$IID pipeline ${HP[1]}: gate $CUR → $WANT"
+    MSG="$KEY $R !$IID pipeline ${HP[1]}: cf-factory status $CUR → $WANT ($DESC)"
     if [[ $CUR == $WANT ]]; then
       [[ -n "${GATE_VERBOSE:-}" ]] && echo "$MSG (unchanged)"
       continue
     fi
+    MSG+=", jobs: $(pipe_state $PID ${HP[1]})"
     if [[ -n "${TRIAGE_DRY:-}" ]]; then echo "would set $MSG"; continue; fi
     if glab api -X POST "projects/$PID/statuses/${HP[2]}" -f state=$WANT -f name=cf-factory -f pipeline_id=${HP[1]} \
       -f description="$DESC" -f target_url="https://cleverfarm.atlassian.net/browse/$KEY" </dev/null >/dev/null 2>$LOG_DIR/.gate-err; then
