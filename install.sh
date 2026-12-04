@@ -45,10 +45,6 @@ rm -f ~/bin/triage-dash
 mkdir -p ~/.local/share/applications
 ln -sf ${DOTFILES_DIR}/sw-factory/applications/factory-dash.desktop ~/.local/share/applications/factory-dash.desktop
 
-for d in ~/work/cleverfarm/repos/cf-farm-frontend ~/work/cleverfarm/repos/cf-knowledge-base; do
-  (cd $d && { claude mcp get codegraph > /dev/null 2>&1 || claude mcp add -s local codegraph -- codegraph serve --mcp; })
-done
-
 ln -sf ${DOTFILES_DIR}/i3/config ${CONFIG_DIR}/i3/config
 ln -sf ${DOTFILES_DIR}/i3blocks/config ${CONFIG_DIR}/i3blocks/config
 ln -sf ${DOTFILES_DIR}/i3blocks/battery ${CONFIG_DIR}/i3blocks/battery

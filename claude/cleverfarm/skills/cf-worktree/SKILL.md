@@ -9,7 +9,7 @@ description: |
 
 Arguments: `<ticket-id> [base-branch] [--repos a,b]` (base defaults to `develop`; script auto-switches to `production` for hotfix tickets)
 
-Thin wrapper around `~/bin/cf-work` — the script does everything: Jira fetch, assign, transition to In Progress, branch name (≤45 chars, Amplify subdomain limit), worktree per repo, `.env` copy, `TICKET.md`, deps install (lockfile-detected, background), codegraph index + MCP registration (`cg-enable`, background), model-tier sizing.
+Thin wrapper around `~/bin/cf-work` — the script does everything: Jira fetch, assign, transition to In Progress, branch name (≤45 chars, Amplify subdomain limit), worktree per repo, `.env` copy, `TICKET.md`, deps install (lockfile-detected, background), model-tier sizing.
 
 Repos: `--repos` > ticket labels `repo-<dir>` > mapped labels (`frontend`, `agroevidence`, `irrigation`, … → dir under `~/work/cleverfarm/repos`, map lives in the script) > cwd repo. Multi-repo ticket = one worktree per repo, same branch; claude starts in the primary worktree (cf-farm-frontend if present) with `--add-dir` for the rest. `TICKET.md` lists them under `## Repos`.
 

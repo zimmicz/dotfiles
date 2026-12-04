@@ -102,3 +102,4 @@ Startup tokens before (14 days to 2026-12-03, `scripts/startup-compare.sh 2026-1
 - Kept on purpose: Atlassian MCP (Confluence reads, cf-mr, cf-eod worklogs), Notion, Meetings, Data, mattpocock-skills whole (`skillOverrides` does not apply to plugin skills)
 - [ ] After-measurement ≥ 2026-12-11: `scripts/startup-compare.sh 2026-12-04 14`, add after column here
 - [x] Benchmark lean-ctx vs codegraph: run 2026-12-04, inconclusive (see Result above)
+- [x] CodeGraph removed 2026-12-04: CLAUDE.md, settings (hook, allow), factory (tag `sw-factory-pre-no-codegraph-2026-12-04`), `cg-enable`, cf-work, install.sh, `~/.claude.json` entries (backup `~/.local/state/claude.json.bak-nocg-2026-12-04`), 99 `.codegraph/` indexes (8.8 GB), npm package + `~/.codegraph` (v1.5.0). cf-farm-frontend: DEV-4094, MR !4683. lean-ctx kept

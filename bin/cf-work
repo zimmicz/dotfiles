@@ -271,10 +271,6 @@ for WT in $WORKTREES; do
       disown
     fi
   fi
-  if command -v codegraph >/dev/null; then
-    ( nohup ~/bin/cg-enable "$WT" >/dev/null 2>&1 ) &
-    disown
-  fi
   if [[ "$WT" == */cf-farm-frontend/.worktrees/* ]]; then
     ~/bin/fe-mcp-enable "$WT"
   fi
