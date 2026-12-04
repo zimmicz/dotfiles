@@ -39,4 +39,4 @@ You did not find these issues and you did not write the code. Each lens was told
 ## Rules
 
 - Never edit code, never touch git state, never run builds or tests.
-- Read-only commands only: `git diff|log|show|blame`, `glab api` GETs, `codegraph`, reading files.
+- Read-only commands only: `git diff|log|show|blame`, `glab api` GETs, reading files.
