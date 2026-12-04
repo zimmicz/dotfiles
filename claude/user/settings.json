@@ -29,6 +29,9 @@
   },
   "deniedMcpServers": [
     {
+      "serverName": "claude.ai Sentry"
+    },
+    {
       "serverName": "claude.ai Atlassian MCP"
     },
     {
