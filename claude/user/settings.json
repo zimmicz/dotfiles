@@ -194,6 +194,14 @@
             "command": "/home/zimmi/.local/bin/lean-ctx hook observe"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/zimmi/bin/mcp-scope"
+          }
+        ]
       }
     ],
     "Stop": [
