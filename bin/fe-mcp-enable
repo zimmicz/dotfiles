@@ -1,0 +1,14 @@
+#!/bin/zsh
+# Usage: fe-mcp-enable <worktree>...   approve playwright + sentry from .mcp.json in a cf-farm-frontend worktree (.claude/settings.local.json)
+set -e
+(( $# )) || { sed -n '2p' $0; exit 1; }
+for WT in "$@"; do
+  WT=${WT:A}
+  [[ -f "$WT/.mcp.json" ]] || { echo "skip $WT: no .mcp.json"; continue; }
+  F=$WT/.claude/settings.local.json
+  mkdir -p $WT/.claude
+  [[ -f $F ]] || echo '{}' >$F
+  TMP=$(mktemp "$F.XXXXXX")
+  jq '.enabledMcpjsonServers = ((.enabledMcpjsonServers // []) + ["playwright","sentry"] | unique)' $F >$TMP && mv $TMP $F
+  echo "$WT: $(jq -c .enabledMcpjsonServers $F)"
+done

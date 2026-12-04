@@ -262,7 +262,8 @@ systemctl --user enable --now sw-factory.timer
 
 Prereqs (already done):
 - `~/.config/jira.env` (`JIRA_EMAIL`, `JIRA_TOKEN`) and `~/.config/sw-factory.env` (may be empty; `GRILL=1` etc.), both 0600: every stage unit loads them as `EnvironmentFile`, a missing file = stage exits at once
-- claude.ai connectors authenticated: Sentry (`/mcp`), Atlassian, Slack — headless `claude -p` uses them with my login
+- claude.ai connectors authenticated: Atlassian, Slack — headless `claude -p` uses them with my login
+- Sentry = `sentry` http MCP (`mcp.sentry.dev`, `SENTRY_MCP` in `lib/common.zsh`), passed by `--mcp-config` to sentry-triage, triage, resolve; OAuth once via `/mcp` → `sentry` in cf-farm-frontend. claude.ai Sentry connector is denied in user settings
 - `glab auth status` ok, SSH to gitlab works without agent (systemd has no `SSH_AUTH_SOCK`)
 - no linger: runs only while I'm logged in
 
@@ -378,6 +379,8 @@ MemoryHigh on stage units (impl / rfix 7G, mr 6G, others unlimited; from `factor
 Unreview (verify-fix + agent-resolved conflict drop `ai-reviewed` / `ai-quizzed`): `git -C ~/dotfiles checkout sw-factory-pre-unreview-2026-11-27 -- sw-factory/bin/factory-worker sw-factory/test/worker-rules.zsh`
 
 Sentry gate (`needs-answer` blocks a new Sentry ticket): `git -C ~/dotfiles checkout sw-factory-pre-sentry-gate-2026-11-27 -- sw-factory/bin/sentry-triage sw-factory/test/triage-rules.zsh`
+
+Sentry via repo-level `sentry` MCP instead of claude.ai connector (2026-12-04, tag `sw-factory-pre-sentry-mcp-2026-12-04`): `git -C ~/dotfiles checkout sw-factory-pre-sentry-mcp-2026-12-04 -- sw-factory/lib/common.zsh sw-factory/bin/sentry-triage sw-factory/bin/factory-worker sw-factory/skills/cf-work-headless/SKILL.md` + remove `claude.ai Sentry` from `deniedMcpServers` in `claude/user/settings.json`
 
 Dash fixes (resume command, stats run keys, action keys off in hidden views): `git -C ~/dotfiles checkout sw-factory-pre-dash-fixes-2026-11-27 -- sw-factory/dash && (cd ~/dotfiles/sw-factory/dash && go build -o ~/bin/factory-dash .) && systemctl --user restart factory-dash.service`
 

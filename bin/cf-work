@@ -275,6 +275,9 @@ for WT in $WORKTREES; do
     ( nohup ~/bin/cg-enable "$WT" >/dev/null 2>&1 ) &
     disown
   fi
+  if [[ "$WT" == */cf-farm-frontend/.worktrees/* ]]; then
+    ~/bin/fe-mcp-enable "$WT"
+  fi
 done
 
 DESC_LEN=$(jq -r '.fields.description // "" | length' <<<"$ISSUE")
