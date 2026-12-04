@@ -19,13 +19,11 @@
       "mcp__codegraph__*",
       "mcp__lean-ctx"
     ],
-    "deny": [
-      "Grep",
-      "Glob"
-    ],
+    "deny": ["Grep", "Glob"],
     "defaultMode": "auto"
   },
   "model": "opus",
+  "autoMemoryEnabled": false,
   "skillOverrides": {
     "cf-feedback": "off"
   },
@@ -288,11 +286,7 @@
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
   "autoMode": {
-    "allow": [
-      "$defaults",
-      "Bash(glab mr view:*)",
-      "Bash(jira issue view:*)"
-    ],
+    "allow": ["$defaults", "Bash(glab mr view:*)", "Bash(jira issue view:*)"],
     "soft_deny": [
       "$defaults",
       "Bash(terraform apply:*) in */terraform/prod/*",

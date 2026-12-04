@@ -14,6 +14,7 @@ Besides that, there is cf-knowledge-base that is our company knowledge base.
 
 <context>
 For team conventions, architecture, or domain questions on any repo here, check cf-knowledge-base first via the `cf-kb:search` skill.
+For Jira ids/fields/transitions, people ids, Tempo, EOD rules, Slack channel limits, backend build setup → read `~/.config/cleverfarm/reference.md` (private, not in git).
 </context>
 
 <tone_and_voice>

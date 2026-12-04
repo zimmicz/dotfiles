@@ -40,7 +40,7 @@ description: |
 9. Return MR URL (all of them for multi-repo)
 10. **Amplify deploy preview** — only if repo is `cleverfarm/cleverfarm/cf-farm-frontend`: read `references/amplify-preview.md` (in this skill's directory) and follow it. Other repos: skip.
 11. **Log time** — prompt: "Log time on <ticket>? (duration like `2h`, or `n` to skip)". If duration provided, invoke `cf-log-time` flow with that duration.
-12. **Quick retro** — ask: "Any mid-impl pivots from requirement gaps? (y/n + brief note)". Append row to `memory/workflow-retro-log.md`:
+12. **Quick retro** — ask: "Any mid-impl pivots from requirement gaps? (y/n + brief note)". Append row to `~/.config/cleverfarm/workflow-retro-log.md`:
     `| {date} | {ticket} | {pivot count} | {what was caught/missed} | {notes} |`
 
 ## MR body
