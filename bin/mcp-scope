@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Usage: mcp-scope [--dry-run]   keep each MCP server from ~/.claude/mcp-scope.tsv (name<TAB>allowed path prefix, one rule per line) on only under its prefixes, off (disabledMcpServers) in every other project of ~/.claude.json
+set -e
+CJ=~/.claude.json
+RULES=~/.claude/mcp-scope.tsv
+[[ -f $RULES ]] || exit 0
+RJSON=$(jq -Rn '[inputs | select(length > 0 and (startswith("#") | not)) | split("\t") | {name: .[0], prefix: .[1]}] | group_by(.name) | map({name: .[0].name, prefixes: map(.prefix)})' <$RULES)
+FILTER='
+  def allowed($p; $r): any($r.prefixes[]; . as $x | $p == $x or ($p | startswith($x + "/")));
+  .projects |= with_entries(
+    .key as $p
+    | .value.disabledMcpServers = (reduce $rules[] as $r ((.value.disabledMcpServers // []);
+        if allowed($p; $r) then map(select(. != $r.name)) else (. + [$r.name] | unique) end)))'
+if [[ "${1:-}" == --dry-run ]]; then
+  jq --argjson rules "$RJSON" "$FILTER"' | .projects | to_entries[] | "\(.key)\t\(.value.disabledMcpServers | join(", "))"' -r $CJ
+  exit 0
+fi
+TMP=$(mktemp "$CJ.XXXXXX")
+jq --argjson rules "$RJSON" "$FILTER" $CJ >$TMP
+cmp -s $TMP $CJ && { rm $TMP; exit 0; }
+chmod --reference=$CJ $TMP
+mv $TMP $CJ
