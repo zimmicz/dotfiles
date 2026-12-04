@@ -272,7 +272,7 @@ for WT in $WORKTREES; do
     fi
   fi
   if command -v codegraph >/dev/null; then
-    ( nohup codegraph init "$WT" >/dev/null 2>&1 ) &
+    ( nohup ~/bin/cg-enable "$WT" >/dev/null 2>&1 ) &
     disown
   fi
 done

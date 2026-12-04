@@ -24,12 +24,12 @@
 
 ## CodeGraph
 
-Only repos with a `.codegraph/` dir at root are indexed (today: cf-farm-frontend, cf-knowledge-base). Worktrees under `<repo>/.worktrees/` may have their own `.codegraph/`. No `.codegraph/` → skip CodeGraph entirely; indexing is the user's decision.
+Repo is indexed when `.codegraph/` exists in it or in a parent dir (worktrees fall back to the main repo index). Not indexed → skip CodeGraph; indexing is the user's decision (`cg-enable <path>`).
 
-In indexed repos, use CodeGraph BEFORE grep/find/reading files, and over `ctx_callgraph` for callers/callees/impact (pre-indexed, follows dynamic dispatch, returns source):
+In indexed repos, CodeGraph is the primary tool: use it BEFORE grep/find/reading files, and over `ctx_callgraph` for callers/callees/impact.
 
-- **MCP** `codegraph_explore`: local scope only in the indexed repos + their worktrees (not global, to save RAM). If deferred, load via tool search.
-- **Shell** (works anywhere, also when MCP absent): `codegraph explore "<symbol names or question>"`, same output.
+- **MCP** `codegraph_explore` (deferred → load via tool search). Registered per path by `cg-enable` / `cf-work`.
+- **Shell** when MCP absent: `codegraph explore "<symbols or question>"`, same output.
 
 <!-- CODEGRAPH_END -->
 

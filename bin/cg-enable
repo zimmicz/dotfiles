@@ -1,0 +1,44 @@
+#!/bin/zsh
+# Usage: cg-enable <path>...   index repo/worktree with CodeGraph + register codegraph MCP (local scope) for that path
+#        cg-enable --prune     drop codegraph MCP entries of paths that no longer exist
+#        cg-enable --list      show paths with codegraph MCP registered
+set -e
+CJ=~/.claude.json
+
+has_mcp() {
+  jq -e --arg p "$1" '.projects[$p].mcpServers.codegraph // empty' $CJ >/dev/null 2>&1
+}
+
+if [[ "$1" == --list ]]; then
+  jq -r '.projects | to_entries[] | select(.value.mcpServers.codegraph) | .key' $CJ
+  exit 0
+fi
+
+if [[ "$1" == --prune ]]; then
+  DEAD=($(jq -r '.projects | to_entries[] | select(.value.mcpServers.codegraph) | .key' $CJ | while read -r p; do [[ -d "$p" ]] || echo "$p"; done))
+  (( ${#DEAD} )) || { echo "nothing to prune"; exit 0; }
+  TMP=$(mktemp "${CJ}.XXXXXX")
+  jq --args '.projects |= with_entries(if (.key | IN($ARGS.positional[])) then .value.mcpServers |= del(.codegraph) else . end)' "${DEAD[@]}" <$CJ >$TMP
+  mv $TMP $CJ
+  printf 'pruned %s\n' "${DEAD[@]}"
+  exit 0
+fi
+
+(( $# )) || { sed -n '2,4p' $0; exit 1; }
+
+for P in "$@"; do
+  P=${P:A}
+  [[ -d "$P" ]] || { echo "skip $P: not a dir"; continue; }
+  if [[ -d "$P/.codegraph" ]]; then
+    echo "$P: index exists"
+  else
+    echo "$P: codegraph init"
+    codegraph init "$P" >/dev/null
+  fi
+  if has_mcp "$P"; then
+    echo "$P: MCP already registered"
+  else
+    (cd "$P" && claude mcp add -s local codegraph -- codegraph serve --mcp >/dev/null)
+    echo "$P: MCP registered"
+  fi
+done
